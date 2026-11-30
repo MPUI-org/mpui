@@ -226,6 +226,9 @@ for (const id of requested) {
     postjectArgs.push("--macho-segment-name", "NODE_SEA");
   }
   run(process.execPath, postjectArgs);
+  if (!target.dist.startsWith("win")) {
+    fs.chmodSync(outFile, 0o755);
+  }
 
   if (id.startsWith("macos")) signMacos(outFile);
 

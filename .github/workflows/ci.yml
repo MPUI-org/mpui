@@ -24,6 +24,6 @@ jobs:
           cache: npm
       - run: npm install
       - run: npm run build
-      - run: npm run typecheck
+      - run: npm test
       - name: Smoke test CLI
         run: node apps/cli/dist/index.js --help

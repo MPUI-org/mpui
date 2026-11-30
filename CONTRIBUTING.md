@@ -18,9 +18,11 @@ Useful commands:
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Build core → CLI → web → desktop |
+| `npm run test` | Run the engine test suite (`node --test`) |
 | `npm run dev:web` | Vite dev server for the web UI |
 | `npm run typecheck` | Type-check every workspace |
 | `npm run mpui -- <args>` | Run the CLI from source |
+| `npm run build:sea` | Build standalone executables for all platforms |
 | `cd catalog && npm run validate` | Validate the app catalog |
 
 ### Working on the catalog
@@ -55,7 +57,23 @@ See [`docs/architecture.md`](docs/architecture.md) before making large changes.
   `events.ts`; rendering is the UI's job.
 - **Browser-safe core subset.** `@mpui/core/browser` must never import Node
   built-ins.
-- **Tests welcome.** `node --test` based tests are preferred (no extra deps).
+- **Tests.** Engine changes ship with `node --test` tests in
+  `packages/core/test/` (pure JS against the built `dist/`). Run `npm test`.
+
+## Releasing
+
+1. Bump the version in `apps/cli/src/version.ts` and `package.json` files.
+2. Commit, then tag and push:
+
+   ```bash
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+3. The [release workflow](.github/workflows/release.yml) builds standalone
+   executables for Windows/Linux/macOS (x64 + arm64), signs macOS binaries,
+   merges `checksums.txt` and attaches everything to the GitHub release.
+   Installed executables then pick the release up via `mpui self-update`.
 
 ## Pull requests
 
