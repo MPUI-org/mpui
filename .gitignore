@@ -13,6 +13,7 @@ npm-debug.log*
 # Single-executable build artifacts
 build/
 dist-portable/
+web-dist/
 
 # The catalog lives in its own repository (MPUI-org/mpui-catalog).
 # It is kept here for local development but must not be committed

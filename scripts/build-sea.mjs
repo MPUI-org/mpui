@@ -66,12 +66,23 @@ function log(msg) {
 
 const cliDist = path.join(ROOT, "apps", "cli", "dist", "index.js");
 const coreDist = path.join(ROOT, "packages", "core", "dist", "index.js");
-const webDist = path.join(ROOT, "apps", "web", "dist");
-for (const required of [cliDist, coreDist, path.join(webDist, "index.html")]) {
+const webDist = [
+  process.env.MPUI_WEB_DIST,
+  path.join(ROOT, "web-dist"),
+  path.join(ROOT, "apps", "web", "dist"),
+]
+  .filter(Boolean)
+  .find((dir) => fs.existsSync(path.join(dir, "index.html")));
+
+for (const required of [cliDist, coreDist]) {
   if (!fs.existsSync(required)) {
     console.error(`Missing ${path.relative(ROOT, required)} — run "npm run build" first.`);
     process.exit(1);
   }
+}
+if (!webDist) {
+  console.error('Missing web build — run "npm run fetch:web" first (or set MPUI_WEB_DIST).');
+  process.exit(1);
 }
 
 let requested = process.argv.slice(2).filter((a) => !a.startsWith("-"));

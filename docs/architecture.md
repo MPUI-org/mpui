@@ -8,9 +8,13 @@ one engine, plus a separate catalog repository.
 | Component | Package | Role |
 | --- | --- | --- |
 | Core engine | `@mpui/core` | Manifest schema, catalog access, installer cache, resumable downloads, silent installers |
-| Terminal app | `@mpui/cli` (`mpui`) | Scriptable installs, cache management, bundles, serves the web UI |
-| Web app | `@mpui/web` | Ninite-style picker; builds `.mpuibundle` files and bootstrap scripts |
-| Desktop app | `@mpui/desktop` | Electron shell hosting the web UI + IPC access to the engine |
+| Terminal app | `@mpui/cli` (`mpui`) | Scriptable installs, cache management, bundles, offline manifests, serves the web UI |
+| Website | [`mpui-web`](https://github.com/MPUI-org/mpui-web) | Ninite-style picker; builds `.mpuibundle` files and bootstrap scripts; static site hosted separately |
+| Desktop app | `@mpui/desktop` | Electron shell hosting the website build + IPC access to the engine |
+
+The website is developed in its own repository and **embedded** into the
+desktop app and standalone executables at release build time
+(`npm run fetch:web`), keeping the offline `mpui ui` command self-contained.
 | Catalog | `MPUI-org/mpui-catalog` | `index.json` + `apps/*.yaml`, validated by its own CI |
 
 ### `@mpui/core` modules
@@ -30,7 +34,8 @@ one engine, plus a separate catalog repository.
 | `events.ts` | Typed progress events consumed by CLI/desktop UIs |
 
 The entry points split the package for bundlers: `@mpui/core` (Node) and
-`@mpui/core/browser` (no Node built-ins — used by the web app).
+`@mpui/core/browser` (no Node built-ins — used by browser tooling; the
+website repo vendors an equivalent lightweight client).
 
 ## Install data flow
 

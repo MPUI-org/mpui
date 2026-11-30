@@ -19,7 +19,8 @@ Useful commands:
 | --- | --- |
 | `npm run build` | Build core → CLI → web → desktop |
 | `npm run test` | Run the engine test suite (`node --test`) |
-| `npm run dev:web` | Vite dev server for the web UI |
+| `npm run fetch:web` | Fetch the website build (mpui-web) for embedding |
+| `npm run dev:desktop` | Run the desktop app |
 | `npm run typecheck` | Type-check every workspace |
 | `npm run mpui -- <args>` | Run the CLI from source |
 | `npm run build:sea` | Build standalone executables for all platforms |
@@ -41,9 +42,9 @@ npm run mpui -- list
 ```
 packages/core/     engine: schema, cache, downloads, installers
 apps/cli/          terminal app (commander)
-apps/web/          Ninite-style web picker (React + Vite)
-apps/desktop/      Electron shell
+apps/desktop/      Electron shell (hosts the website build)
 catalog/           → its own repo (manifests + validator + CI)
+                   (mpui-web: website/picker → its own repo, embedded at release time)
 docs/              architecture + manifest schema
 ```
 

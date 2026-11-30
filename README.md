@@ -37,7 +37,8 @@ It comes in three flavors that share one engine:
 
 | Repository | Contents |
 | --- | --- |
-| [`MPUI-org/mpui`](https://github.com/MPUI-org/mpui) (this repo) | Core engine, CLI, web app, desktop app |
+| [`MPUI-org/mpui`](https://github.com/MPUI-org/mpui) (this repo) | Core engine, CLI, desktop app, standalone executables |
+| [`MPUI-org/mpui-web`](https://github.com/MPUI-org/mpui-web) | The website: Ninite-style picker → static `dist/` for any hosting (cPanel-ready) |
 | [`MPUI-org/mpui-catalog`](https://github.com/MPUI-org/mpui-catalog) | App manifests (`index.json` + `apps/*.yaml`) |
 
 ## Quickstart
@@ -94,13 +95,15 @@ examples: [`examples/local-manifests/`](examples/local-manifests).
 
 ### Web (hostable static site)
 
-`npm run build:web` produces plain HTML/CSS/JS in `apps/web/dist/` — host it
-on GitHub Pages, Netlify or any web server (set `VITE_CATALOG_URL` at build
-time to point at a fork of the catalog). Locally:
+The website lives in its own repository,
+[`MPUI-org/mpui-web`](https://github.com/MPUI-org/mpui-web) — a fully static
+build (`npm run build` → `dist/`) you can upload to any hosting (it ships a
+`.cpanel.yml` for cPanel Git deployment). The desktop app and standalone
+executables embed the same build for offline use:
 
 ```bash
 npm install
-npm run build:web
+npm run fetch:web           # fetch + build the website into ./web-dist
 npm run mpui -- ui          # opens the picker at http://127.0.0.1:4173
 ```
 
@@ -125,7 +128,7 @@ npm run mpui -- download firefox vlc        # pre-cache installers (offline prep
 
 ```bash
 npm install
-npm run build:web
+npm run fetch:web          # fetch the website build for the app UI
 npm run build:desktop
 npm run dev:desktop        # requires the Electron binary (see below)
 ```
@@ -196,21 +199,18 @@ as `*.old` until the next run).
 ## Architecture
 
 ```
-                 ┌────────────────────────────────────────────┐
-                 │                @mpui/core                  │
-                 │  manifest schema · catalog client · cache   │
-                 │  downloader (resume+sha256) · installers    │
-                 └───────┬───────────────┬───────────────┬────┘
-                         │               │               │
-                    ┌────┴───┐      ┌────┴────┐     ┌────┴─────┐
-                    │  CLI   │      │  Web UI │     │ Desktop  │
-                    │ mpui … │      │ (Ninite)│     │(Electron)│
-                    └────┬───┘      └────┬────┘     └────┬─────┘
-                         │               │               │
-                         └───────────────┼───────────────┘
-                                         ▼
-              raw.githubusercontent.com/MPUI-org/mpui-catalog
-                     (index.json + apps/*.yaml manifests)
+  ┌────────────────────────────────────┐       ┌──────────────────────────────┐
+  │ MPUI-org/mpui (this repo)          │       │ MPUI-org/mpui-web            │
+  │  @mpui/core engine                 │       │  website / Ninite-style      │
+  │  ├── CLI (mpui …)                  │embeds │  picker, static dist/ for    │
+  │  ├── Desktop (Electron)   ─────────┼──────▶│  any hosting (cPanel-ready)  │
+  │  └── standalone exes (Node SEA)    │ build │                              │
+  └────────────────┬───────────────────┘       └──────────────┬───────────────┘
+                   │                                          │
+                   └──────────────────┬───────────────────────┘
+                                      ▼
+             raw.githubusercontent.com/MPUI-org/mpui-catalog
+                    (index.json + apps/*.yaml manifests)
 ```
 
 More detail: [`docs/architecture.md`](docs/architecture.md) ·
@@ -220,8 +220,8 @@ manifest reference: [`docs/manifest-schema.md`](docs/manifest-schema.md)
 
 ```bash
 npm install                # workspaces: packages/*, apps/*
-npm run build              # core → cli → web → desktop
-npm run dev:web            # Vite dev server for the web UI
+npm run build              # core → cli → desktop
+npm run fetch:web          # fetch the website build (mpui-web repo) for embedding
 npm run typecheck
 ```
 

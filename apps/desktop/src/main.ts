@@ -30,6 +30,9 @@ function createCatalog(): CatalogSource {
 function webDist(): string | undefined {
   const candidates = [
     process.env.MPUI_WEB_DIST,
+    // repo layout: fetched website build (npm run fetch:web)
+    path.resolve(here, "../../../web-dist"),
+    // legacy monorepo layout
     path.resolve(here, "../../web/dist"),
   ].filter((p): p is string => Boolean(p));
   return candidates.find((dir) =>

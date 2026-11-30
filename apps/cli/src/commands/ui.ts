@@ -12,6 +12,12 @@ import { extractEmbeddedWeb, hasEmbeddedWeb } from "../embedded-web.js";
 function findWebDist(): string | undefined {
   const candidates = [
     process.env.MPUI_WEB_DIST,
+    // repo layout: fetched website build (npm run fetch:web)
+    path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "../../../../web-dist",
+    ),
+    // legacy monorepo layout
     path.resolve(
       path.dirname(fileURLToPath(import.meta.url)),
       "../../../web/dist",
