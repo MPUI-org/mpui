@@ -29,6 +29,45 @@ export interface CatalogSource {
   getManifest(id: string): Promise<AppManifest>;
 }
 
+/**
+ * Tries the primary source and transparently falls back to a secondary one
+ * (e.g. remote catalog -> offline snapshot when there is no connectivity).
+ */
+export class FallbackCatalog implements CatalogSource {
+  constructor(
+    private readonly primary: CatalogSource,
+    private readonly fallback: CatalogSource,
+    private readonly onFallback?: (error: Error) => void,
+  ) {}
+
+  async getIndex(options?: { refresh?: boolean }): Promise<CatalogIndex> {
+    try {
+      return await this.primary.getIndex(options);
+    } catch (error) {
+      this.onFallback?.(error as Error);
+      return this.fallback.getIndex(options);
+    }
+  }
+
+  async list(query?: string): Promise<CatalogAppEntry[]> {
+    try {
+      return await this.primary.list(query);
+    } catch (error) {
+      this.onFallback?.(error as Error);
+      return this.fallback.list(query);
+    }
+  }
+
+  async getManifest(id: string): Promise<AppManifest> {
+    try {
+      return await this.primary.getManifest(id);
+    } catch (error) {
+      this.onFallback?.(error as Error);
+      return this.fallback.getManifest(id);
+    }
+  }
+}
+
 export class CatalogClient implements CatalogSource {
   readonly baseUrl: string;
   private readonly fetchFn: typeof fetch;

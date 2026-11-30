@@ -15,6 +15,8 @@
     "build:cli": "npm run build -w @mpui/cli",
     "build:web": "npm run build -w @mpui/web",
     "build:desktop": "npm run build -w @mpui/desktop",
+    "build:sea": "node scripts/build-sea.mjs",
+    "build:sea:host": "node scripts/build-sea.mjs host",
     "dev:web": "npm run dev -w @mpui/web",
     "dev:desktop": "npm run dev -w @mpui/desktop",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -26,6 +28,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "postject": "1.0.0-alpha.6",
     "typescript": "^7.0.2"
   }
 }

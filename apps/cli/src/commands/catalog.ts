@@ -3,11 +3,12 @@ import type { Command } from "commander";
 import {
   detectTarget,
   selectArtifact,
+  writeCatalogSnapshot,
   type AppManifest,
   type ArchId,
   type PlatformId,
 } from "@mpui/core";
-import { createCatalog } from "../catalog-source.js";
+import { createCatalog, createRemoteCatalog, snapshotDir } from "../catalog-source.js";
 import { log, printTable } from "../render.js";
 
 function manifestRows(manifest: AppManifest): string[][] {
@@ -110,5 +111,25 @@ export function registerCatalogCommands(program: Command): void {
         log("");
         log(pc.yellow(`No build available for ${target.platform}/${target.arch}`));
       }
+    });
+
+  const catalog = program
+    .command("catalog")
+    .description("Manage the app catalog");
+
+  catalog
+    .command("snapshot")
+    .description("Save the catalog locally for offline use")
+    .option("--dir <dir>", "target directory (default: <mpui home>/catalog-snapshot)")
+    .action(async (options: { dir?: string }) => {
+      const dest = options.dir ?? snapshotDir();
+      log(`Saving catalog snapshot to ${dest}…`);
+      const result = await writeCatalogSnapshot(
+        createRemoteCatalog(),
+        dest,
+        (id, done, total) => log(pc.dim(`  [${done}/${total}] ${id}`)),
+      );
+      log(pc.green(`✓ snapshot with ${result.apps} apps saved to ${result.dir}`));
+      log(pc.dim("Combine with \"mpui download <apps…>\" for fully offline installs."));
     });
 }

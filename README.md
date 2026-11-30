@@ -39,17 +39,57 @@ It comes in three flavors that share one engine:
 
 ## Quickstart
 
-### Web (no install)
+### Standalone executable (no prerequisites)
+
+Grab `mpui-win-x64.exe`, `mpui-linux-x64`, `mpui-macos-arm64`… from
+[Releases](https://github.com/MPUI-org/mpui/releases) — one self-contained
+binary per platform with the engine **and the web UI inside**:
+
+```bash
+mpui install firefox vlc git   # downloads, caches, installs silently
+mpui ui                        # serves the Ninite-style picker (embedded)
+mpui self-update               # updates itself after confirmation
+```
+
+### Portable mode (USB drive / folder)
+
+Run `mpui portable init <folder>` (e.g. your USB stick) to install MPUI into
+that folder in portable mode:
+
+```
+E:\mpui\
+├── mpui.exe              ← copied automatically
+├── mpui-portable.txt     ← marker enabling portable mode
+└── data\                 ← config, installer cache, catalog snapshot
+```
+
+While the marker is present, **everything lives in `data\` next to the
+executable** — the installer cache travels with the stick:
+
+```bash
+# on an online machine
+mpui catalog snapshot                 # save the catalog for offline use
+mpui download firefox vlc git 7zip    # pre-cache the installers on the stick
+
+# later, anywhere — even fully offline
+mpui --offline install firefox vlc git 7zip
+```
+
+### Web (hostable static site)
+
+`npm run build:web` produces plain HTML/CSS/JS in `apps/web/dist/` — host it
+on GitHub Pages, Netlify or any web server (set `VITE_CATALOG_URL` at build
+time to point at a fork of the catalog). Locally:
 
 ```bash
 npm install
 npm run build:web
-npm run mpui -- ui          # opens the Ninite-style picker at http://127.0.0.1:4173
+npm run mpui -- ui          # opens the picker at http://127.0.0.1:4173
 ```
 
 Select apps → download the `.mpuibundle` and/or the generated bootstrap script.
 
-### CLI
+### CLI (from source)
 
 ```bash
 npm install
@@ -98,6 +138,33 @@ npm run dev:desktop        # requires the Electron binary (see below)
 
 Downloads are resumable (HTTP Range) and verified against the manifest's
 `sha256` when present. Cached files are reused across installs and bundles.
+
+## Offline use
+
+| Command | Purpose |
+| --- | --- |
+| `mpui catalog snapshot` | save `index.json` + all manifests locally |
+| `mpui download <apps…>` | pre-cache installers without installing |
+| `mpui --offline …` | use only the local snapshot (no network) |
+
+If the network is unavailable, MPUI automatically falls back to the snapshot.
+Together with the installer cache this makes `mpui install` work **fully
+offline** — ideal for field installs from a USB drive.
+
+## Self-update
+
+Standalone executables can update themselves:
+
+```bash
+mpui self-update --check   # report only
+mpui self-update           # asks before installing
+mpui self-update --yes     # unattended
+```
+
+It checks [Releases](https://github.com/MPUI-org/mpui/releases) for your
+platform/arch, verifies the downloaded binary against the published
+`checksums.txt`, and swaps the executable atomically (the old version is kept
+as `*.old` until the next run).
 
 ## Configuration
 
@@ -148,6 +215,19 @@ export MPUI_CATALOG_DIR=./catalog     # (or set it in ~/.mpui/config.json)
 npm run mpui -- list
 ```
 
+### Building standalone executables
+
+```bash
+npm run build          # required first (engine + CLI + web)
+npm run build:sea      # all targets: win-x64/arm64, linux-x64/arm64, macos-x64/arm64
+npm run build:sea:host # just this machine's platform
+```
+
+Output lands in `build/sea/out/` with a `checksums.txt` used by
+`mpui self-update`. The packager bundles the app with esbuild, embeds the web
+UI into the binary (Node SEA) and injects it into the official Node.js runtime
+for each target. macOS executables must be signed on macOS before release.
+
 The catalog repo is developed in `catalog/` (git-ignored here) and published to
 [`MPUI-org/mpui-catalog`](https://github.com/MPUI-org/mpui-catalog). It has
 its own validator and CI: `cd catalog && npm install && npm run validate`.
@@ -156,10 +236,12 @@ its own validator and CI: `cd catalog && npm install && npm run validate`.
 
 - [x] Manifest catalog + checksum-verified installer cache
 - [x] CLI, web picker, desktop shell
+- [x] Portable mode (USB drive / folder) with offline catalog snapshot
+- [x] Standalone single-file executables + self-update
 - [ ] Uninstall / repair support
 - [ ] Auto-update of cached apps (`mpui update` exists; smarter diffs coming)
 - [ ] Signed bundles and manifest signing
-- [ ] Pre-built standalone binaries per platform
+- [ ] Electron portable builds (currently build from source)
 - [ ] Plugin hooks (post-install scripts, configuration steps)
 
 ## License

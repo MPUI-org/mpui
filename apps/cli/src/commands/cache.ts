@@ -1,6 +1,6 @@
 import pc from "picocolors";
 import type { Command } from "commander";
-import { getConfig, mpuiHome, doctorReport } from "@mpui/core";
+import { getConfig, isPortable, mpuiHome, doctorReport } from "@mpui/core";
 import { createCache, createCatalog } from "../catalog-source.js";
 import { formatBytes, log, printTable } from "../render.js";
 
@@ -95,7 +95,7 @@ export function registerDoctorCommand(program: Command): void {
       log("");
 
       log(pc.bold("Configuration"));
-      log(`  MPUI home:  ${mpuiHome()}`);
+      log(`  MPUI home:  ${mpuiHome()}${isPortable() ? pc.green(" (portable)") : ""}`);
       log(`  Catalog:    ${config.catalogDir ?? config.catalogUrl}`);
       log(`  Cache dir:  ${config.cacheDir}`);
       log(

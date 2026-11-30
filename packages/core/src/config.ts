@@ -19,8 +19,34 @@ export interface MpuiConfig {
   maxCacheBytes: number;
 }
 
+/**
+ * MPUI home directory resolution:
+ * 1. `MPUI_HOME` environment variable
+ * 2. portable mode: a `mpui-portable.txt` marker next to the executable or in
+ *    the working directory -> `<that folder>/data` (USB-stick friendly)
+ * 3. `~/.mpui`
+ */
 export function mpuiHome(): string {
-  return process.env.MPUI_HOME ?? path.join(os.homedir(), ".mpui");
+  if (process.env.MPUI_HOME) return process.env.MPUI_HOME;
+
+  const portableMarker = "mpui-portable.txt";
+  const candidates = [path.dirname(process.execPath), process.cwd()];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, portableMarker))) {
+      return path.join(dir, "data");
+    }
+  }
+  return path.join(os.homedir(), ".mpui");
+}
+
+/** True when MPUI runs in portable mode (see `mpuiHome`). */
+export function isPortable(): boolean {
+  return (
+    Boolean(process.env.MPUI_HOME) === false &&
+    [path.dirname(process.execPath), process.cwd()].some((dir) =>
+      fs.existsSync(path.join(dir, "mpui-portable.txt")),
+    )
+  );
 }
 
 function readConfigFile(): Partial<MpuiConfig> {

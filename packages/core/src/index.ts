@@ -5,6 +5,7 @@
 
 export * from "./manifest.js";
 export * from "./catalog-client.js";
+export * from "./catalog-snapshot.js";
 export * from "./events.js";
 export * from "./detect.js";
 export * from "./config.js";

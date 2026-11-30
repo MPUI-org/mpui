@@ -10,6 +10,10 @@ dist/
 *.log
 npm-debug.log*
 
+# Single-executable build artifacts
+build/
+dist-portable/
+
 # The catalog lives in its own repository (MPUI-org/mpui-catalog).
 # It is kept here for local development but must not be committed
 # to the app repository. It can be pushed independently from this folder.

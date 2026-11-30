@@ -79,6 +79,25 @@ non-zero when anything failed.
 Exe installers without `silentArgs` are refused: MPUI must never block on a
 GUI wizard. Root-requiring commands are prefixed with `sudo` on macOS/Linux.
 
+## Portable mode & standalone executables
+
+- **Portable home**: when a `mpui-portable.txt` marker sits next to the
+  executable (or in the working directory), `mpuiHome()` resolves to
+  `<folder>/data` instead of `~/.mpui`. Config, installer cache and catalog
+  snapshot then travel with the folder (USB drives). `mpui portable init`
+  creates the marker, the `data/` directory and copies the executable.
+- **Offline catalog**: `mpui catalog snapshot` writes `index.json` + manifests
+  into `<home>/catalog-snapshot` (`LocalCatalog`-compatible). `--offline`
+  (or `MPUI_OFFLINE=1`) uses only the snapshot; otherwise `FallbackCatalog`
+  transparently switches to it when the remote catalog is unreachable.
+- **Single executables** (`npm run build:sea`): esbuild bundles the CLI +
+  engine into one CJS file, the built web UI is embedded as SEA assets
+  (`web-assets.json` manifest drives extraction for `mpui ui`), and the SEA
+  blob is injected into the official Node.js binary per target
+  (postject + sentinel fuse). `checksums.txt` is published next to the
+  binaries so `mpui self-update` can verify downloads before swapping the
+  running executable (rename-based, atomic on all platforms).
+
 ## Security posture
 
 - Downloads use HTTPS only (catalog validator enforces it) and are verified

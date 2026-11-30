@@ -4,8 +4,10 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import pc from "picocolors";
 import type { Command } from "commander";
+import { mpuiHome } from "@mpui/core";
 import { log } from "../render.js";
 import { startStaticServer } from "../static-server.js";
+import { extractEmbeddedWeb, hasEmbeddedWeb } from "../embedded-web.js";
 
 function findWebDist(): string | undefined {
   const candidates = [
@@ -19,6 +21,14 @@ function findWebDist(): string | undefined {
   return candidates.find((dir) =>
     fs.existsSync(path.join(dir, "index.html")),
   );
+}
+
+/** Locate the web interface: embedded in the exe (SEA), env override, or built. */
+async function resolveWebRoot(): Promise<string | undefined> {
+  if (hasEmbeddedWeb()) {
+    return extractEmbeddedWeb(path.join(mpuiHome(), "web"));
+  }
+  return findWebDist();
 }
 
 function openBrowser(url: string): void {
@@ -38,7 +48,7 @@ export function registerUiCommand(program: Command): void {
     .option("--port <port>", "port to listen on", "4173")
     .option("--no-open", "do not open the browser automatically")
     .action(async (options: { port: string; open: boolean }) => {
-      const root = findWebDist();
+      const root = await resolveWebRoot();
       if (!root) {
         throw new Error(
           "Web build not found. Run \"npm run build:web\" first (or set MPUI_WEB_DIST).",
