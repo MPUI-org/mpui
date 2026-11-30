@@ -1,0 +1,23 @@
+{
+  "name": "@mpui/cli",
+  "version": "0.1.0",
+  "description": "MPUI terminal app: install and cache apps from the MPUI catalog",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mpui": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@mpui/core": "*",
+    "commander": "^15.1.0",
+    "picocolors": "^1.1.1"
+  }
+}

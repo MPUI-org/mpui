@@ -1,0 +1,77 @@
+import type { Artifact } from "../manifest.js";
+import { runCommand, type RunResult } from "./exec.js";
+
+/**
+ * Windows install strategies.
+ * Every method is silent by design (MPUI must never block on a GUI prompt).
+ */
+
+export async function installWindows(
+  artifact: Artifact,
+  filePath: string,
+): Promise<{ method: string; result: RunResult }> {
+  switch (artifact.format) {
+    case "msi":
+      return {
+        method: "msiexec",
+        result: await runCommand("msiexec", [
+          "/i",
+          filePath,
+          "/qn",
+          "/norestart",
+        ]),
+      };
+
+    case "exe": {
+      const silentArgs = artifact.silentArgs;
+      if (!silentArgs) {
+        throw new Error(
+          "Manifest has no silentArgs for this exe installer; refusing to run an interactive installer",
+        );
+      }
+      return {
+        method: "exe-silent",
+        result: await runCommand(filePath, silentArgs.split(/\s+/)),
+      };
+    }
+
+    case "msix":
+    case "appx":
+      return {
+        method: "add-appxpackage",
+        result: await runCommand(
+          "powershell",
+          [
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            `Add-AppxPackage -Path '${filePath.replace(/'/g, "''")}'`,
+          ],
+          { capture: true },
+        ),
+      };
+
+    case "winget":
+      return {
+        method: "winget",
+        result: await runCommand(
+          "winget",
+          [
+            "install",
+            "--id",
+            artifact.packageId ?? "",
+            "--exact",
+            "--silent",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+          ],
+          { capture: true },
+        ),
+      };
+
+    default:
+      throw new Error(
+        `Format "${artifact.format}" is not supported on Windows`,
+      );
+  }
+}

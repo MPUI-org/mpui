@@ -1,0 +1,104 @@
+# MPUI architecture
+
+MPUI is an npm-workspaces monorepo producing three user-facing apps on top of
+one engine, plus a separate catalog repository.
+
+## Components
+
+| Component | Package | Role |
+| --- | --- | --- |
+| Core engine | `@mpui/core` | Manifest schema, catalog access, installer cache, resumable downloads, silent installers |
+| Terminal app | `@mpui/cli` (`mpui`) | Scriptable installs, cache management, bundles, serves the web UI |
+| Web app | `@mpui/web` | Ninite-style picker; builds `.mpuibundle` files and bootstrap scripts |
+| Desktop app | `@mpui/desktop` | Electron shell hosting the web UI + IPC access to the engine |
+| Catalog | `MPUI-org/mpui-catalog` | `index.json` + `apps/*.yaml`, validated by its own CI |
+
+### `@mpui/core` modules
+
+| Module | Responsibility |
+| --- | --- |
+| `manifest.ts` | Zod schemas + types for manifests, catalog index, bundles |
+| `catalog-client.ts` | Fetches index/manifests from raw.githubusercontent.com (browser-safe) |
+| `catalog-local.ts` | Reads a local catalog directory (development) |
+| `cache.ts` | Installer cache: store, lookup, verify, LRU prune, clear |
+| `download.ts` | Resumable downloads (HTTP Range), streaming SHA-256 verification |
+| `plan.ts` | Bundle → install plan (per-platform/arch artifact selection) |
+| `install.ts` | Orchestration: cache/download → verify → install |
+| `installers/` | Platform adapters (Windows/macOS/Linux) |
+| `detect.ts` | Platform/arch detection, tool availability (`doctor`) |
+| `config.ts` | `~/.mpui/config.json` + env-var configuration |
+| `events.ts` | Typed progress events consumed by CLI/desktop UIs |
+
+The entry points split the package for bundlers: `@mpui/core` (Node) and
+`@mpui/core/browser` (no Node built-ins — used by the web app).
+
+## Install data flow
+
+```
+bundle (ids) ──▶ resolveBundle()
+                   │  catalog.getIndex()      index.json (raw.githubusercontent.com)
+                   │  catalog.getManifest()   apps/<id>.yaml
+                   ▼
+               InstallPlan { items[], skipped[] }
+                   │
+                   ▼ per item
+               ensureArtifact()
+                   ├─ cache hit  → ~/.mpui/cache/objects/<file>   (verified, touched)
+                   └─ miss       → download (resume) → sha256 check → cache.add()
+                   ▼
+               installArtifact()  → msiexec / winget / dmg-copy / installer /
+                                    brew / apt / dnf / appimage / flatpak / snap
+                   ▼
+               InstallResult { installed | skipped | failed }
+```
+
+Per-item failures never abort the run; results are aggregated and the CLI exits
+non-zero when anything failed.
+
+## Installer cache design
+
+- Location: `~/.mpui/cache` (override: `MPUI_CACHE_DIR`).
+- Key: `app@version:platform-arch`; file names include a URL hash so changed
+  download URLs never collide.
+- `index.json` tracks size, checksum, `cachedAt`/`lastUsedAt` and whether the
+  file was checksum-verified at admission time.
+- `cache verify` re-hashes everything; `cache prune` evicts LRU entries against
+  `--max-age`/`--max-size` limits; `cache clean` wipes the cache.
+- Downloads stream to `<cache>/downloads/*.part` and are renamed into
+  `objects/` only after checksum verification (atomic admission).
+- Interrupted downloads resume via `Range` requests.
+
+## Silent install strategies
+
+| Platform | Formats | Mechanism |
+| --- | --- | --- |
+| Windows | `msi`, `exe`, `msix`/`appx`, `winget` | `msiexec /qn`, exe + `silentArgs`, `Add-AppxPackage`, `winget install --silent` |
+| macOS | `dmg`, `pkg`, `brew` | `hdiutil` mount + copy `.app`, `installer -pkg`, `brew install --cask` |
+| Linux | `deb`, `rpm`, `appimage`, `flatpak`, `snap` | `apt-get`/`dpkg`, `dnf`/`rpm`, `~/.local/bin` + desktop entry, `flatpak install`, `snap install` |
+
+Exe installers without `silentArgs` are refused: MPUI must never block on a
+GUI wizard. Root-requiring commands are prefixed with `sudo` on macOS/Linux.
+
+## Security posture
+
+- Downloads use HTTPS only (catalog validator enforces it) and are verified
+  against manifest SHA-256 checksums when present.
+- Only silent, unattended install strategies are allowed; package-manager
+  strategies inherit the platform manager's trust model (winget/brew/flatpak).
+- The web UI runs with `contextIsolation` + `sandbox` in Electron; the preload
+  exposes only four typed IPC methods and external links open in the system
+  browser.
+- The static server used by `mpui ui` refuses paths outside the served root.
+- Bundles are plain JSON and validated with Zod before use.
+
+## Configuration precedence
+
+`defaults < ~/.mpui/config.json < environment variables`
+
+| Env | Config key | Default |
+| --- | --- | --- |
+| `MPUI_CATALOG_URL` | `catalogUrl` | `https://raw.githubusercontent.com/MPUI-org/mpui-catalog/main` |
+| `MPUI_CATALOG_DIR` | `catalogDir` | *(unset — use GitHub)* |
+| `MPUI_CACHE_DIR` | `cacheDir` | `~/.mpui/cache` |
+| `MPUI_MAX_CACHE_MB` | `maxCacheBytes` | `0` (unlimited) |
+| `MPUI_HOME` | — | `~/.mpui` |

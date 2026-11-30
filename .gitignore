@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# MPUI local state
+.mpui/
+*.log
+npm-debug.log*
+
+# The catalog lives in its own repository (MPUI-org/mpui-catalog).
+# It is kept here for local development but must not be committed
+# to the app repository. It can be pushed independently from this folder.
+catalog/
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

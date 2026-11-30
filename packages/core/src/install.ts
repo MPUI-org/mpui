@@ -1,0 +1,199 @@
+import path from "node:path";
+import fs from "node:fs/promises";
+import { InstallerCache, cacheKey } from "./cache.js";
+import { getConfig } from "./config.js";
+import { downloadFile } from "./download.js";
+import { detectTarget, type Target } from "./detect.js";
+import { noopEventHandler, type MpuiEventHandler } from "./events.js";
+import type { Bundle } from "./manifest.js";
+import type { CatalogSource } from "./catalog-client.js";
+import { resolveBundle, type InstallPlan, type PlannedItem } from "./plan.js";
+import { installArtifact } from "./installers/index.js";
+
+/**
+ * Install orchestration: resolve bundle -> cache/download installer ->
+ * verify checksum -> silent install -> record in cache.
+ */
+
+export interface InstallAppsOptions {
+  catalog: CatalogSource;
+  target?: Target;
+  cache?: InstallerCache;
+  /** Reuse cached installers (default true). */
+  useCache?: boolean;
+  /** Store downloaded installers in the cache (default true). */
+  storeInCache?: boolean;
+  onEvent?: MpuiEventHandler;
+  /** Where downloads land when storeInCache is false. */
+  downloadDir?: string;
+}
+
+export interface InstallItemResult {
+  id: string;
+  name: string;
+  status: "installed" | "skipped" | "failed";
+  method?: string;
+  fromCache?: boolean;
+  message?: string;
+}
+
+export interface InstallAppsResult {
+  plan: InstallPlan;
+  items: InstallItemResult[];
+}
+
+export interface EnsuredArtifact {
+  path: string;
+  fromCache: boolean;
+}
+
+function defaultDownloadDir(cache: InstallerCache): string {
+  return path.join(cache.rootDir, "downloads");
+}
+
+/** Get the installer file for an item: cache hit or download + verify + cache. */
+export async function ensureArtifact(
+  item: PlannedItem,
+  options: InstallAppsOptions & { cache: InstallerCache },
+): Promise<EnsuredArtifact> {
+  const { cache, onEvent = noopEventHandler } = options;
+  const { artifact, manifest, platform, arch } = item;
+  const key = cacheKey(manifest.id, artifact.version, platform, arch);
+
+  if (options.useCache !== false) {
+    const candidates = await cache.find({
+      id: manifest.id,
+      version: artifact.version,
+      platform,
+      arch,
+    });
+    for (const entry of candidates) {
+      const file = cache.pathOf(entry);
+      try {
+        await fs.access(file);
+        await cache.touch(key);
+        onEvent({ type: "cache-hit", app: manifest.id, path: file });
+        return { path: file, fromCache: true };
+      } catch {
+        // Stale entry: fall through to downloading.
+      }
+    }
+  }
+
+  const url = artifact.url;
+  if (!url) {
+    throw new Error(`No download URL for ${manifest.id} (${platform}/${arch})`);
+  }
+
+  const downloadDir = options.downloadDir ?? defaultDownloadDir(cache);
+  await fs.mkdir(downloadDir, { recursive: true });
+  const dest = path.join(downloadDir, `${manifest.id}-${artifact.version}.installer`);
+
+  onEvent({ type: "download-start", app: manifest.id, url });
+  const download = await downloadFile(url, dest, {
+    expectedSha256: artifact.sha256,
+    onProgress: (progress) =>
+      onEvent({
+        type: "download-progress",
+        app: manifest.id,
+        url,
+        ...progress,
+      }),
+  });
+  onEvent({
+    type: "download-done",
+    app: manifest.id,
+    path: download.path,
+    sha256: download.sha256,
+  });
+
+  if (options.storeInCache === false) {
+    return { path: download.path, fromCache: false };
+  }
+
+  const entry = await cache.add({
+    id: manifest.id,
+    version: artifact.version,
+    platform,
+    arch,
+    url,
+    file: download.path,
+    sha256: download.sha256,
+    verified: Boolean(artifact.sha256),
+  });
+  return { path: cache.pathOf(entry), fromCache: false };
+}
+
+/** Install every app in a bundle (per-item errors do not abort the run). */
+export async function installApps(
+  bundle: Bundle,
+  options: InstallAppsOptions,
+): Promise<InstallAppsResult> {
+  const target = options.target ?? detectTarget();
+  const onEvent = options.onEvent ?? noopEventHandler;
+  const cache = options.cache ?? new InstallerCache(getConfig().cacheDir);
+
+  const plan = await resolveBundle(bundle, options.catalog, target);
+  const items: InstallItemResult[] = [];
+
+  for (const skip of plan.skipped) {
+    items.push({
+      id: skip.id,
+      name: skip.id,
+      status: "skipped",
+      message: skip.reason,
+    });
+    onEvent({ type: "warn", message: `${skip.id}: ${skip.reason}` });
+  }
+
+  for (const item of plan.items) {
+    onEvent({ type: "resolve", app: item.manifest.id });
+    try {
+      let filePath: string | undefined;
+      let fromCache = false;
+
+      if (item.needsDownload) {
+        await cache.init();
+        const ensured = await ensureArtifact(item, {
+          ...options,
+          target,
+          cache,
+          onEvent,
+        });
+        filePath = ensured.path;
+        fromCache = ensured.fromCache;
+      }
+
+      const method = item.needsDownload
+        ? item.artifact.format
+        : `${item.artifact.format}:${item.artifact.packageId}`;
+      onEvent({ type: "install-start", app: item.manifest.id, method });
+
+      const installed = await installArtifact(item, filePath);
+      onEvent({
+        type: "install-done",
+        app: item.manifest.id,
+        exitCode: installed.result.code,
+      });
+
+      items.push({
+        id: item.manifest.id,
+        name: item.manifest.name,
+        status: "installed",
+        method: installed.method,
+        fromCache,
+      });
+    } catch (error) {
+      const message = (error as Error).message;
+      onEvent({ type: "error", app: item.manifest.id, message });
+      items.push({
+        id: item.manifest.id,
+        name: item.manifest.name,
+        status: "failed",
+        message,
+      });
+    }
+  }
+
+  return { plan, items };
+}
