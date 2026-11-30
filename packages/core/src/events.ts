@@ -15,6 +15,9 @@ export type MpuiEvent =
   | { type: "verify-failed"; app: string; expected: string; actual: string }
   | { type: "install-start"; app: string; method: string }
   | { type: "install-done"; app: string; exitCode: number }
+  | { type: "step-start"; index: number; kind: string; detail: string }
+  | { type: "step-done"; index: number; kind: string }
+  | { type: "step-failed"; index: number; kind: string; message: string }
   | { type: "warn"; message: string }
   | { type: "error"; app?: string; message: string };
 

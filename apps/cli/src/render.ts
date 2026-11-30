@@ -85,6 +85,16 @@ export function createEventRenderer(): MpuiEventHandler {
       case "install-done":
         log(pc.green(`✓ ${event.app}: installer finished (exit ${event.exitCode})`));
         break;
+      case "step-start":
+        log(pc.dim(`  ▷ [${event.index + 1}] ${event.detail}`));
+        break;
+      case "step-done":
+        clearProgressLine();
+        break;
+      case "step-failed":
+        clearProgressLine();
+        log(pc.red(`  ✗ [${event.index + 1}] ${event.kind}: ${event.message}`));
+        break;
       case "warn":
         log(pc.yellow(`! ${event.message}`));
         break;

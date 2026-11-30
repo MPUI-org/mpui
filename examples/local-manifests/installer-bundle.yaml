@@ -1,0 +1,39 @@
+# Example: run bundled installers, then post-install multi-commands
+#
+# Layout next to this file:
+#   installers/tool-setup.exe     silent installer
+#   installers/agent.msi          MSI package
+#   files/config/default.json     config file to drop in after install
+#
+# Preview with:  mpui local show .
+schemaVersion: 1
+id: tool-suite
+name: Tool Suite
+version: "2.4"
+description: Installs the tool suite from bundled installers and applies config
+steps:
+  - type: run
+    file: installers/tool-setup.exe
+    args: ["/S", "/norestart"]
+    elevated: true
+
+  - type: run
+    file: installers/agent.msi
+    args: ["/qn", "/norestart"]
+    elevated: true
+
+  # Multi-command follow-ups: one step per command, run in order.
+  - type: command
+    shell: powershell
+    command: 'New-Item -ItemType Directory -Force -Path "{{appdata}}/ToolSuite" | Out-Null'
+
+  - type: copy
+    from: files/config/default.json
+    to: "{{appdata}}/ToolSuite/config.json"
+
+  - type: command
+    shell: powershell
+    command: 'Set-Content -Path "{{appdata}}/ToolSuite/installed.txt" -Value (Get-Date -Format o)'
+
+  - type: message
+    text: Tool Suite installed. Log off and on again to pick up PATH changes.

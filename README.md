@@ -29,6 +29,9 @@ It comes in three flavors that share one engine:
   a local directory.
 - **Bundles** — save your selection as a `.mpuibundle` file and share it;
   `mpui bundle install my-apps.mpuibundle` does the rest.
+- **Offline manifests** — describe your own local payload (folders, installers,
+  shortcuts, PATH, commands) in a YAML file next to it and run
+  `mpui local install` — perfect for USB drives and air-gapped machines.
 
 ## Repositories
 
@@ -74,6 +77,20 @@ mpui download firefox vlc git 7zip    # pre-cache the installers on the stick
 # later, anywhere — even fully offline
 mpui --offline install firefox vlc git 7zip
 ```
+
+### Offline manifests (your own files, your own steps)
+
+Ship a small YAML manifest next to your own payload on the flash drive and let
+MPUI run the steps — copy-paste folders, create `.lnk`/desktop shortcuts,
+run bundled installers, extend PATH, or raw multi-command sequences:
+
+```bash
+mpui local show E:\my-tool       # preview the expanded plan
+mpui local install E:\my-tool    # execute the steps in order
+```
+
+Full step reference: [`docs/local-manifests.md`](docs/local-manifests.md) ·
+examples: [`examples/local-manifests/`](examples/local-manifests).
 
 ### Web (hostable static site)
 
@@ -238,6 +255,7 @@ its own validator and CI: `cd catalog && npm install && npm run validate`.
 - [x] CLI, web picker, desktop shell
 - [x] Portable mode (USB drive / folder) with offline catalog snapshot
 - [x] Standalone single-file executables + self-update
+- [x] Offline manifests (multi-step: copy folders, shortcuts, PATH, commands)
 - [ ] Uninstall / repair support
 - [ ] Auto-update of cached apps (`mpui update` exists; smarter diffs coming)
 - [ ] Signed bundles and manifest signing

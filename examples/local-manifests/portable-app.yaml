@@ -1,0 +1,38 @@
+# Example: deploy a portable app from a flash drive
+#
+# Layout next to this file:
+#   files/app/            the application folder to copy-paste
+#   files/my-tool.ico     optional icon
+#
+# Copies the folder to the user profile, creates a desktop shortcut
+# (.lnk on Windows, .desktop on Linux, symlink on macOS) and adds the
+# folder to PATH. Preview with:  mpui local show .
+schemaVersion: 1
+id: my-tool
+name: My Tool
+version: "1.0"
+description: Portable deployment of My Tool (copy folder + shortcut + PATH)
+steps:
+  - type: message
+    text: Installing My Tool to your user profile...
+
+  - type: copy
+    from: files/app
+    to: "{{localappdata}}/MyTool"
+
+  - type: shortcut
+    name: My Tool
+    target: "{{localappdata}}/MyTool/MyTool.exe"
+    icon: files/my-tool.ico
+    location: desktop
+
+  - type: shortcut
+    name: My Tool
+    target: "{{localappdata}}/MyTool/MyTool.exe"
+    location: startmenu
+
+  - type: path
+    dir: "{{localappdata}}/MyTool"
+
+  - type: message
+    text: Done — start My Tool from the desktop or the Start menu.
