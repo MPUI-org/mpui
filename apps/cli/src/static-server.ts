@@ -1,5 +1,6 @@
 import http from "node:http";
 import fs from "node:fs/promises";
+import { createReadStream } from "node:fs";
 import path from "node:path";
 
 /** Minimal static file server for the built web interface. */
@@ -21,13 +22,48 @@ const MIME_TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
+export interface StaticServerOptions {
+  /**
+   * MPUI executable served at /api/template.php so the website's
+   * "Download installer" button works during local development.
+   */
+  templateFile?: string;
+}
+
 export function startStaticServer(
   root: string,
   port: number,
+  options: StaticServerOptions = {},
 ): Promise<http.Server> {
   const server = http.createServer(async (req, res) => {
     try {
       const requestUrl = new URL(req.url ?? "/", "http://localhost");
+
+      // Generated-installer template (mirrors mpui-web/api/template.php).
+      if (requestUrl.pathname.endsWith("/api/template.php")) {
+        if (options.templateFile) {
+          try {
+            const stat = await fs.stat(options.templateFile);
+            res.writeHead(200, {
+              "content-type": "application/vnd.microsoft.portable-executable",
+              "content-length": String(stat.size),
+              "cache-control": "public, max-age=86400",
+              "access-control-allow-origin": "*",
+            });
+            createReadStream(options.templateFile).pipe(res);
+            return;
+          } catch {
+            // fall through to 404
+          }
+        }
+        res
+          .writeHead(404, { "content-type": "text/plain" })
+          .end(
+            "Installer template not found. Build one with \"npm run build:sea\" (or set MPUI_TEMPLATE).",
+          );
+        return;
+      }
+
       let filePath = path.resolve(root, `.${decodeURIComponent(requestUrl.pathname)}`);
 
       // Refuse anything outside the served root.

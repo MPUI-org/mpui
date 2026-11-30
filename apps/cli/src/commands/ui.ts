@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import pc from "picocolors";
 import type { Command } from "commander";
-import { mpuiHome } from "@mpui/core";
+import { detectTarget, mpuiHome } from "@mpui/core";
 import { log } from "../render.js";
 import { startStaticServer } from "../static-server.js";
 import { extractEmbeddedWeb, hasEmbeddedWeb } from "../embedded-web.js";
@@ -37,6 +37,23 @@ async function resolveWebRoot(): Promise<string | undefined> {
   return findWebDist();
 }
 
+/** Locate a template executable for the "Download installer" button. */
+function findTemplateFile(): string | undefined {
+  const { platform, arch } = detectTarget();
+  const name = `mpui-${platform}-${arch}${platform === "windows" ? ".exe" : ""}`;
+  const repoRoot = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../../../",
+  );
+  const candidates = [
+    process.env.MPUI_TEMPLATE,
+    path.join(repoRoot, "build", "sea", "out", name),
+    path.join(repoRoot, "web-dist", name),
+    path.join(repoRoot, "build", "sea", "out", "mpui-win-x64.exe"),
+  ].filter((p): p is string => Boolean(p));
+  return candidates.find((file) => fs.existsSync(file));
+}
+
 function openBrowser(url: string): void {
   const [command, args] =
     process.platform === "win32"
@@ -62,10 +79,16 @@ export function registerUiCommand(program: Command): void {
       }
 
       const port = Number(options.port);
-      await startStaticServer(root, port);
+      const templateFile = findTemplateFile();
+      await startStaticServer(root, port, { templateFile });
       const url = `http://127.0.0.1:${port}`;
       log(pc.green(`✓ MPUI web interface at ${url}`));
       log(pc.dim(`  serving ${root}`));
+      if (templateFile) {
+        log(pc.dim(`  installer template: ${templateFile}`));
+      } else {
+        log(pc.dim("  installer template: none found (button falls back to bundles)"));
+      }
       log(pc.dim("  press Ctrl+C to stop"));
       if (options.open) openBrowser(url);
     });
