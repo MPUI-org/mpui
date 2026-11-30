@@ -15,6 +15,22 @@ one engine, plus a separate catalog repository.
 The website is developed in its own repository and **embedded** into the
 desktop app and standalone executables at release build time
 (`npm run fetch:web`), keeping the offline `mpui ui` command self-contained.
+
+## Repository strategy
+
+| Repository | Why it is separate |
+| --- | --- |
+| `mpui` (this repo) | Engine + CLI + desktop ship as **one product** (the standalone exe bundles core+CLI; the desktop app wraps the engine). They change in lockstep and release atomically — a split would only add version-skew choreography. |
+| `mpui-web` | Different concern: a static website with its own deploy target (cPanel) and cadence (redeploy without a versioned release). Zero runtime coupling (vendored catalog client). |
+| `mpui-catalog` | Community-contributed **data**, validated independently from the code. |
+
+**When to split core/CLI/desktop into separate repos:** if `@mpui/core` gains
+external consumers, if the desktop app starts releasing independently, or if
+separate teams maintain them. Until then the monorepo wins: one atomic commit,
+one atomic release, one set of self-update checksums. The workspace layout
+(each package has its own `package.json`/exports/tests) makes such a split
+mechanical if the triggers ever fire; publishing `@mpui/core` / `@mpui/cli` to
+npm *from* this monorepo is the preferred intermediate step.
 | Catalog | `MPUI-org/mpui-catalog` | `index.json` + `apps/*.yaml`, validated by its own CI |
 
 ### `@mpui/core` modules
