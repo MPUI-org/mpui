@@ -1,38 +1,134 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import pc from "picocolors";
 import { createInterface } from "node:readline/promises";
 import {
   EmbeddedCatalog,
+  GuiStateTracker,
   installApps,
   readBundledPayload,
+  writeBundledExecutable,
+  makeBundledPayload,
   type Bundle,
   type BundledPayload,
+  type MpuiEvent,
 } from "@mpui/core";
 import { createCache } from "../catalog-source.js";
 import { createEventRenderer, log } from "../render.js";
+import { guiStateFile, launchInstallerGui } from "../gui/front-end.js";
 
 /**
  * "Bundled installer" mode: a generated MPUI executable that carries its app
  * selection (and the manifests) in a trailer. Double-clicking it — or running
- * it without arguments — installs that exact selection.
+ * it without arguments — installs that exact selection behind a GUI.
  */
+
+export interface BundledRunOptions {
+  /** Force the text UI (scripts/CI). GUI is the default. */
+  console?: boolean;
+}
+
+function wantGui(options: BundledRunOptions): boolean {
+  if (options.console) return false;
+  if (process.env.MPUI_GUI === "0") return false;
+  return true;
+}
+
+/**
+ * On Windows a console-subsystem binary always opens a console when
+ * double-clicked. For GUI installs we re-launch ourselves hidden and let the
+ * original (console-owning) process exit immediately.
+ */
+function relaunchHidden(): never {
+  const child = spawn(process.execPath, [], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+    env: { ...process.env, MPUI_GUI_CHILD: "1" },
+  });
+  child.unref();
+  process.exit(0);
+}
+
 export async function runBundledInstaller(
   payload: BundledPayload,
+  options: BundledRunOptions = {},
 ): Promise<void> {
+  const gui = wantGui(options);
+
+  if (
+    gui &&
+    process.platform === "win32" &&
+    !process.env.MPUI_GUI_CHILD
+  ) {
+    relaunchHidden();
+  }
+
+  const catalog = new EmbeddedCatalog(payload);
+  const index = await catalog.getIndex();
   const bundle: Bundle = {
     schemaVersion: 1,
     name: payload.name,
     apps: payload.apps,
   };
 
+  if (!gui) {
+    await runConsole(payload, bundle, catalog);
+    return;
+  }
+
+  // ---- GUI mode -----------------------------------------------------------
+  const stateFile = guiStateFile();
+  const tracker = new GuiStateTracker(
+    `${payload.name} — MPUI Installer`,
+    index.apps.length > 0
+      ? index.apps.map((app) => ({ id: app.id, name: app.name }))
+      : payload.apps.map((app) => ({ id: app.id })),
+  );
+  const frontEnd = await launchInstallerGui({
+    stateFile,
+    title: tracker.title,
+  });
+
+  if (!frontEnd) {
+    // No GUI front-end available — degrade to the text UI.
+    await runConsole(payload, bundle, catalog);
+    return;
+  }
+
+  await frontEnd.refresh(tracker.state);
+  const onEvent = (event: MpuiEvent) => {
+    tracker.apply(event);
+    void frontEnd.refresh(tracker.state);
+  };
+
+  const result = await installApps(bundle, {
+    catalog,
+    cache: createCache(),
+    onEvent,
+  });
+
+  tracker.finish(result.items);
+  await frontEnd.refresh(tracker.state);
+  await frontEnd.close();
+  process.exitCode = result.items.some((item) => item.status === "failed")
+    ? 1
+    : 0;
+}
+
+async function runConsole(
+  payload: BundledPayload,
+  bundle: Bundle,
+  catalog: EmbeddedCatalog,
+): Promise<void> {
   log(pc.bold(`MPUI bundled installer — ${payload.name}`));
   log(pc.dim(`  ${payload.apps.length} app(s): ${payload.apps.map((a) => a.id).join(", ")}`));
   log(pc.dim("  installers are cached locally for fast offline re-installs"));
   log("");
 
   const result = await installApps(bundle, {
-    catalog: new EmbeddedCatalog(payload),
+    catalog,
     cache: createCache(),
     onEvent: createEventRenderer(),
   });
@@ -57,7 +153,6 @@ export async function runBundledInstaller(
   );
   process.exitCode = failed === 0 ? 0 : 1;
 
-  // Keep the window open when double-clicked from Explorer.
   if (process.stdout.isTTY && process.env.MPUI_NO_PAUSE !== "1") {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     await rl.question(pc.dim("Press Enter to close… "));
@@ -67,10 +162,13 @@ export async function runBundledInstaller(
 
 /** Entry helper used by the CLI: returns true when bundled mode ran. */
 export async function tryBundledInstallerMode(): Promise<boolean> {
-  if (process.argv.length > 2) return false;
+  const args = process.argv.slice(2).filter((a) => a !== "--console");
+  if (args.length > 0) return false;
   const payload = await readBundledPayload(process.execPath);
   if (!payload) return false;
-  await runBundledInstaller(payload);
+  await runBundledInstaller(payload, {
+    console: process.argv.includes("--console"),
+  });
   return true;
 }
 
@@ -82,9 +180,6 @@ export async function embedBundleIntoExecutable(options: {
   apps: { id: string; version?: string }[];
   manifests: Record<string, string>;
 }): Promise<void> {
-  const { writeBundledExecutable, makeBundledPayload } = await import(
-    "@mpui/core"
-  );
   const payload = makeBundledPayload({
     name: options.name,
     apps: options.apps,

@@ -146,6 +146,21 @@ cached per selection, shareable `?apps=` links). Trailer encoding lives in
 `packages/core/src/bundled.ts` and must stay in sync with
 `mpui-web/src/lib/bundled.ts` and `mpui-web/api/build.php`.
 
+### Installer GUI
+
+A generated installer runs with a **GUI, not a text UI** (override:
+`--console` or `MPUI_GUI=0`):
+
+- The engine drives a pure state reducer (`gui-state.ts` → `GuiStateTracker`,
+  testable) and writes the `GuiState` document atomically to a temp file.
+- **Windows**: a native WinForms window rendered by the built-in PowerShell
+  (`gui/front-end.ts`) — branded header, per-app ✓/✗ list, progress bar,
+  summary + Close button. The engine re-launches itself hidden so no console
+  window appears when double-clicked.
+- **macOS/Linux**: the same UI as a self-contained page on `127.0.0.1`,
+  opened in the default browser.
+- If no GUI front-end can start, the installer degrades to the text UI.
+
 ## Security posture
 
 - Downloads use HTTPS only (catalog validator enforces it) and are verified

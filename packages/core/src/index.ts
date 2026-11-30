@@ -9,6 +9,7 @@ export * from "./catalog-snapshot.js";
 export * from "./local-manifest.js";
 export * from "./local-install.js";
 export * from "./bundled.js";
+export * from "./gui-state.js";
 export * from "./events.js";
 export * from "./detect.js";
 export * from "./config.js";
