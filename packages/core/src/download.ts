@@ -49,7 +49,7 @@ export async function downloadFile(
   dest: string,
   options: DownloadOptions = {},
 ): Promise<DownloadResult> {
-  const fetchFn = options.fetchFn ?? fetch;
+  const fetchFn = options.fetchFn ?? globalThis.fetch.bind(globalThis);
   await fs.mkdir(path.dirname(dest), { recursive: true });
 
   const partFile = `${dest}.part`;

@@ -37,7 +37,9 @@ export class CatalogClient implements CatalogSource {
 
   constructor(options: CatalogClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_CATALOG_URL).replace(/\/+$/, "");
-    this.fetchFn = options.fetchFn ?? fetch;
+    // Bind to globalThis: calling an unbound `fetch` reference throws
+    // "Illegal invocation" in browsers.
+    this.fetchFn = options.fetchFn ?? globalThis.fetch.bind(globalThis);
   }
 
   private async fetchText(path: string): Promise<string> {
