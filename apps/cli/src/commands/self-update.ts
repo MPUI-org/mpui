@@ -159,10 +159,19 @@ export function registerSelfUpdateCommand(program: Command): void {
       }
 
       // Swap: rename the running executable aside, then move the new one in.
+      // The bundled-selection trailer (if any) is preserved across updates.
+      const { readBundledPayload, encodeBundledPayload } = await import(
+        "@mpui/core"
+      );
+      const embedded = await readBundledPayload(exePath);
+
       const backup = `${exePath}.old`;
       await fs.rm(backup, { force: true });
       await fs.rename(exePath, backup);
       await fs.rename(staging, exePath);
+      if (embedded) {
+        await fs.appendFile(exePath, encodeBundledPayload(embedded));
+      }
       if (process.platform !== "win32") {
         await fs.chmod(exePath, 0o755);
       }

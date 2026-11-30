@@ -12,6 +12,10 @@ import {
 } from "@mpui/core";
 import { createCache, createCatalog } from "../catalog-source.js";
 import { createEventRenderer, log } from "../render.js";
+import {
+  embedBundleIntoExecutable,
+  inspectExecutable,
+} from "./bundled.js";
 
 /** Ninite-style bundles: a JSON file listing apps to install in one go. */
 
@@ -73,5 +77,44 @@ export function registerBundleCommands(program: Command): void {
       if (result.items.some((item) => item.status === "failed")) {
         process.exitCode = 1;
       }
+    });
+
+  bundle
+    .command("embed")
+    .description("Generate a Ninite-style installer exe (apps embedded in the binary)")
+    .argument("<template>", "clean MPUI executable to embed into (e.g. mpui-win-x64.exe)")
+    .argument("<output>", "output file (e.g. MPUI-MyApps.exe)")
+    .argument("<apps...>", "app ids from the catalog")
+    .option("--name <name>", "installer name shown to the user", "MPUI selection")
+    .action(
+      async (
+        template: string,
+        output: string,
+        ids: string[],
+        options: { name: string },
+      ) => {
+        const catalog = createCatalog();
+        const manifests: Record<string, string> = {};
+        for (const id of ids) {
+          const manifest = await catalog.getManifest(id);
+          // JSON is valid YAML: the installer parses it with the same schema.
+          manifests[id] = JSON.stringify(manifest);
+        }
+        await embedBundleIntoExecutable({
+          template,
+          output,
+          name: options.name,
+          apps: ids.map((id) => ({ id })),
+          manifests,
+        });
+      },
+    );
+
+  bundle
+    .command("inspect")
+    .description("Show the app selection embedded in a generated installer")
+    .argument("<file>", "executable or file with a bundled selection")
+    .action(async (file: string) => {
+      await inspectExecutable(file);
     });
 }

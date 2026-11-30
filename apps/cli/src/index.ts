@@ -11,6 +11,7 @@ import { registerUiCommand } from "./commands/ui.js";
 import { registerLocalCommands } from "./commands/local.js";
 import { registerPortableCommand } from "./commands/portable.js";
 import { registerSelfUpdateCommand } from "./commands/self-update.js";
+import { tryBundledInstallerMode } from "./commands/bundled.js";
 import { VERSION } from "./version.js";
 
 // Clean up the backup left behind by a successful self-update.
@@ -45,7 +46,14 @@ registerPortableCommand(program);
 registerSelfUpdateCommand(program);
 registerDoctorCommand(program);
 
-program.parseAsync(process.argv).catch((error: unknown) => {
+async function main(): Promise<void> {
+  // Generated installers ("Ninite mode"): no arguments + an embedded bundle
+  // selection -> install that selection.
+  if (await tryBundledInstallerMode()) return;
+  await program.parseAsync(process.argv);
+}
+
+main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   console.error(pc.red(`✗ ${message}`));
   process.exitCode = 1;

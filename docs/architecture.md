@@ -119,6 +119,33 @@ GUI wizard. Root-requiring commands are prefixed with `sudo` on macOS/Linux.
   binaries so `mpui self-update` can verify downloads before swapping the
   running executable (rename-based, atomic on all platforms).
 
+## Generated installers (Ninite-style bundle trailer)
+
+The website (and `mpui bundle embed`) produce custom installer executables by
+appending a small trailer to a clean MPUI binary:
+
+```
+[ MPUI executable ][ "MPUIBUNDLE1" ][ uint32 LE length ][ JSON payload ]
+```
+
+The payload (`BundledPayload`) carries the app selection **and the raw manifest
+texts**, so a generated installer resolves everything locally and works fully
+offline (`EmbeddedCatalog` implements `CatalogSource` over the embedded
+manifests). Behavior of a generated `MPUI-*.exe`:
+
+- run **without arguments** → bundled installer mode: installs the embedded
+  selection (cached installers, per-item error reporting, pause on close)
+- run **with arguments** → normal `mpui …` CLI
+- `mpui bundle inspect <file>` shows the embedded selection
+- `mpui self-update` preserves the trailer across updates
+
+Generation happens either **client-side in the browser** (fetch template +
+append trailer; the template is same-origin and browser-cached) or via the
+**PHP endpoint** `api/build.php` in the `mpui-web` repo (server-side merge,
+cached per selection, shareable `?apps=` links). Trailer encoding lives in
+`packages/core/src/bundled.ts` and must stay in sync with
+`mpui-web/src/lib/bundled.ts` and `mpui-web/api/build.php`.
+
 ## Security posture
 
 - Downloads use HTTPS only (catalog validator enforces it) and are verified

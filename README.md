@@ -29,6 +29,11 @@ It comes in three flavors that share one engine:
   a local directory.
 - **Bundles** — save your selection as a `.mpuibundle` file and share it;
   `mpui bundle install my-apps.mpuibundle` does the rest.
+- **Generated installers (Ninite-style)** — the website (or
+  `mpui bundle embed`) produces a custom `MPUI-*.exe` with your selection
+  **embedded in the binary**: double-click → those apps install silently,
+  fully offline-capable (manifests travel inside the exe). It remains a full
+  MPUI, and `mpui self-update` keeps the embedded selection.
 - **Offline manifests** — describe your own local payload (folders, installers,
   shortcuts, PATH, commands) in a YAML file next to it and run
   `mpui local install` — perfect for USB drives and air-gapped machines.
