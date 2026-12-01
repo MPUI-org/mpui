@@ -46,7 +46,7 @@ npm *from* this monorepo is the preferred intermediate step.
 | `install.ts` | Orchestration: cache/download → verify → install |
 | `installers/` | Platform adapters (Windows/macOS/Linux) |
 | `detect.ts` | Platform/arch detection, tool availability (`doctor`) |
-| `config.ts` | `~/.mpui/config.json` + env-var configuration |
+| `config.ts` | data-home resolution (`data/` next to the app, marker, `MPUI_HOME`) + config file/env |
 | `events.ts` | Typed progress events consumed by CLI/desktop UIs |
 
 The entry points split the package for bundlers: `@mpui/core` (Node) and
@@ -64,7 +64,7 @@ bundle (ids) ──▶ resolveBundle()
                    │
                    ▼ per item
                ensureArtifact()
-                   ├─ cache hit  → ~/.mpui/cache/objects/<file>   (verified, touched)
+                   ├─ cache hit  → <home>/cache/objects/<file>   (verified, touched)
                    └─ miss       → download (resume) → sha256 check → cache.add()
                    ▼
                installArtifact()  → msiexec / winget / dmg-copy / installer /
@@ -78,7 +78,9 @@ non-zero when anything failed.
 
 ## Installer cache design
 
-- Location: `~/.mpui/cache` (override: `MPUI_CACHE_DIR`).
+- Location: `<home>/cache` where `<home>` is `data/` **alongside the app** for
+  standalone executables (the cache travels with the app), `~/.mpui` for runs
+  from source (override: `MPUI_HOME`, `MPUI_CACHE_DIR`).
 - Key: `app@version:platform-arch`; file names include a URL hash so changed
   download URLs never collide.
 - `index.json` tracks size, checksum, `cachedAt`/`lastUsedAt` and whether the
@@ -102,11 +104,12 @@ GUI wizard. Root-requiring commands are prefixed with `sudo` on macOS/Linux.
 
 ## Portable mode & standalone executables
 
-- **Portable home**: when a `mpui-portable.txt` marker sits next to the
-  executable (or in the working directory), `mpuiHome()` resolves to
-  `<folder>/data` instead of `~/.mpui`. Config, installer cache and catalog
-  snapshot then travel with the folder (USB drives). `mpui portable init`
-  creates the marker, the `data/` directory and copies the executable.
+- **Data alongside the app**: standalone MPUI executables keep config,
+  installer cache and catalog snapshot in `data/` next to the executable by
+  default — copy the folder anywhere (USB drive) and the cache comes with it.
+  If that folder is not writable, MPUI falls back to `~/.mpui`. A
+  `mpui-portable.txt` marker (created by `mpui portable init`) pins the same
+  behavior for source runs; `MPUI_HOME` overrides everything.
 - **Offline catalog**: `mpui catalog snapshot` writes `index.json` + manifests
   into `<home>/catalog-snapshot` (`LocalCatalog`-compatible). `--offline`
   (or `MPUI_OFFLINE=1`) uses only the snapshot; otherwise `FallbackCatalog`
@@ -180,12 +183,12 @@ A generated installer runs with a **GUI, not a text UI** (override:
 
 ## Configuration precedence
 
-`defaults < ~/.mpui/config.json < environment variables`
+`defaults < <home>/config.json < environment variables`
 
 | Env | Config key | Default |
 | --- | --- | --- |
 | `MPUI_CATALOG_URL` | `catalogUrl` | `https://raw.githubusercontent.com/MPUI-org/mpui-catalog/main` |
 | `MPUI_CATALOG_DIR` | `catalogDir` | *(unset — use GitHub)* |
-| `MPUI_CACHE_DIR` | `cacheDir` | `~/.mpui/cache` |
+| `MPUI_CACHE_DIR` | `cacheDir` | `<home>/cache` |
 | `MPUI_MAX_CACHE_MB` | `maxCacheBytes` | `0` (unlimited) |
-| `MPUI_HOME` | — | `~/.mpui` |
+| `MPUI_HOME` | — | `data/` next to the app (standalone) / `~/.mpui` |

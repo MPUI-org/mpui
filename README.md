@@ -22,7 +22,8 @@ It comes in three flavors that share one engine:
 - **Silent installs** — every catalog entry must install unattended. No
   click-through wizards, no toolbars, no "next, next, finish".
 - **Installer caching** — each installer is downloaded **once**, checksum-verified
-  and stored in `~/.mpui/cache`. Re-installing, repairing or setting up a second
+  and stored in the cache **alongside the app** (`<app folder>/data/cache` for
+  standalone executables). Re-installing, repairing or setting up a second
   machine reuses the cached file. `mpui download` pre-caches for fully offline use.
 - **No lock-in** — plain YAML manifests on GitHub, fetched from
   `raw.githubusercontent.com`. Fork the catalog, run your own, or point MPUI at
@@ -64,8 +65,9 @@ mpui self-update               # updates itself after confirmation
 
 ### Portable mode (USB drive / folder)
 
-Run `mpui portable init <folder>` (e.g. your USB stick) to install MPUI into
-that folder in portable mode:
+Run `mpui portable init <folder>` (e.g. your USB stick) to set up a folder in
+portable mode (standalone executables already keep their data alongside
+themselves — the marker also pins source runs to a folder):
 
 ```
 E:\mpui\
@@ -146,13 +148,21 @@ npm run dev:desktop        # requires the Electron binary (see below)
 
 ## Installer cache
 
+The cache lives **alongside the app**: standalone MPUI executables keep their
+data in `data/` next to the executable (the whole folder — e.g. on a USB
+drive — travels with its installers). Runs from source use `~/.mpui` unless a
+`mpui-portable.txt` marker or `MPUI_HOME` says otherwise.
+
 ```
-~/.mpui/
-├── config.json          # optional: catalogUrl, cacheDir, maxCacheBytes
-└── cache/
-    ├── index.json       # cache metadata (keyed by app@version:platform-arch)
-    ├── objects/         # cached installers
-    └── downloads/       # in-progress downloads (resumable)
+<app folder>/              (e.g. E:\mpui\ — or ~/.mpui/ for source runs)
+├── mpui.exe
+└── data/
+    ├── config.json        # optional: catalogUrl, cacheDir, maxCacheBytes
+    ├── cache/
+    │   ├── index.json     # cache metadata (keyed by app@version:platform-arch)
+    │   ├── objects/       # cached installers
+    │   └── downloads/     # in-progress downloads (resumable)
+    └── catalog-snapshot/  # offline catalog (mpui catalog snapshot)
 ```
 
 | Command | Purpose |
@@ -201,7 +211,7 @@ as `*.old` until the next run).
 | `MPUI_CATALOG_DIR` | Use a local catalog directory instead of GitHub |
 | `MPUI_CACHE_DIR` | Override the installer cache location |
 | `MPUI_MAX_CACHE_MB` | Soft cap for the cache (LRU-pruned) |
-| `MPUI_HOME` | Override `~/.mpui` |
+| `MPUI_HOME` | Override the data directory (default: `data/` next to the app, else `~/.mpui`) |
 
 ## Architecture
 

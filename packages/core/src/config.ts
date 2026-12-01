@@ -1,6 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
+import { isSea } from "node:sea";
 import { DEFAULT_CATALOG_URL } from "./catalog-client.js";
 
 /** MPUI configuration: defaults < config file < environment variables. */
@@ -19,34 +20,61 @@ export interface MpuiConfig {
   maxCacheBytes: number;
 }
 
-/**
- * MPUI home directory resolution:
- * 1. `MPUI_HOME` environment variable
- * 2. portable mode: a `mpui-portable.txt` marker next to the executable or in
- *    the working directory -> `<that folder>/data` (USB-stick friendly)
- * 3. `~/.mpui`
- */
-export function mpuiHome(): string {
-  if (process.env.MPUI_HOME) return process.env.MPUI_HOME;
-
-  const portableMarker = "mpui-portable.txt";
-  const candidates = [path.dirname(process.execPath), process.cwd()];
-  for (const dir of candidates) {
-    if (fs.existsSync(path.join(dir, portableMarker))) {
-      return path.join(dir, "data");
-    }
-  }
-  return path.join(os.homedir(), ".mpui");
+export interface HomeResolution {
+  /** Directory holding config, installer cache and catalog snapshot. */
+  dir: string;
+  /** True when the data lives alongside the app (traveling cache). */
+  portable: boolean;
 }
 
-/** True when MPUI runs in portable mode (see `mpuiHome`). */
+function dirHasMarker(dir: string): boolean {
+  return fs.existsSync(path.join(dir, "mpui-portable.txt"));
+}
+
+function tryCreate(dir: string): boolean {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where MPUI keeps its data (config, installer cache, catalog snapshot):
+ * 1. `MPUI_HOME` environment variable — explicit override
+ * 2. a `mpui-portable.txt` marker next to the executable or in the working
+ *    directory -> `<that folder>/data`
+ * 3. standalone executable -> `<app folder>/data` when writable: the cache
+ *    lives alongside the app, so the whole folder (e.g. on a USB drive)
+ *    travels with its installers
+ * 4. `~/.mpui` (typical for runs from source)
+ */
+export function resolveHome(): HomeResolution {
+  const env = process.env.MPUI_HOME;
+  if (env) return { dir: env, portable: false };
+
+  for (const dir of [path.dirname(process.execPath), process.cwd()]) {
+    if (dirHasMarker(dir)) {
+      return { dir: path.join(dir, "data"), portable: true };
+    }
+  }
+
+  if (isSea()) {
+    const home = path.join(path.dirname(process.execPath), "data");
+    if (tryCreate(home)) return { dir: home, portable: true };
+  }
+
+  return { dir: path.join(os.homedir(), ".mpui"), portable: false };
+}
+
+export function mpuiHome(): string {
+  return resolveHome().dir;
+}
+
+/** True when MPUI keeps its data alongside the app (traveling cache). */
 export function isPortable(): boolean {
-  return (
-    Boolean(process.env.MPUI_HOME) === false &&
-    [path.dirname(process.execPath), process.cwd()].some((dir) =>
-      fs.existsSync(path.join(dir, "mpui-portable.txt")),
-    )
-  );
+  return resolveHome().portable;
 }
 
 function readConfigFile(): Partial<MpuiConfig> {
@@ -63,9 +91,7 @@ export function getConfig(): MpuiConfig {
   const env = process.env;
 
   const cacheDir =
-    env.MPUI_CACHE_DIR ??
-    file.cacheDir ??
-    path.join(mpuiHome(), "cache");
+    env.MPUI_CACHE_DIR ?? file.cacheDir ?? path.join(mpuiHome(), "cache");
 
   const maxCacheMb = Number(env.MPUI_MAX_CACHE_MB ?? 0);
 
@@ -77,6 +103,6 @@ export function getConfig(): MpuiConfig {
     maxCacheBytes:
       Number.isFinite(maxCacheMb) && maxCacheMb > 0
         ? maxCacheMb * 1024 * 1024
-        : file.maxCacheBytes ?? 0,
+        : (file.maxCacheBytes ?? 0),
   };
 }

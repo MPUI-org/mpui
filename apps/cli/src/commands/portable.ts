@@ -72,7 +72,8 @@ export function registerPortableCommand(program: Command): void {
         log(pc.green(`✓ portable mode active — data in ${mpuiHome()}`));
       } else {
         log(pc.dim("Portable mode is not active (using ~/.mpui)."));
-        log(pc.dim('Run "mpui portable init [dir]" to set it up.'));
+        log(pc.dim("Standalone executables keep their data next to the exe by default."));
+        log(pc.dim('Run "mpui portable init [dir]" to pin a folder (also for source runs).'));
       }
     });
 }
