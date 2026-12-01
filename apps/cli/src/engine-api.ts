@@ -185,6 +185,7 @@ export function createEngineApi(): EngineApi {
           cache: {
             count: entries.length,
             bytes: entries.reduce((sum, e) => sum + e.sizeBytes, 0),
+            entries: entries.map((e) => ({ id: e.id, version: e.version })),
           },
           update,
         });

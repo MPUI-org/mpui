@@ -41,7 +41,8 @@ public class MpuiAppStatus { public string id; public string name; public string
 public class MpuiState { public string title; public string phase; public List<MpuiAppStatus> apps; public int overallPercent; public string message; public bool ok; }
 public class MpuiCatalogEntry { public string id; public string name; public string vendor; public string description; public List<string> categories; public List<string> platforms; }
 public class MpuiCatalog { public List<MpuiCatalogEntry> apps; public string source; }
-public class MpuiCacheInfo { public int count; public long bytes; }
+public class MpuiCacheEntry { public string id; public string version; }
+public class MpuiCacheInfo { public int count; public long bytes; public List<MpuiCacheEntry> entries; }
 public class MpuiUpdateInfo { public bool updateAvailable; public string latest; }
 public class MpuiAppInfo { public string app; public string version; public string catalogSource; public MpuiCacheInfo cache; public MpuiUpdateInfo update; }
 
@@ -236,6 +237,7 @@ public class MpuiAppGui : Form {
   private Timer timer;
   private string baseUrl; private bool busy; private bool done;
   private string infoText = ""; private bool infoLoaded;
+  private Dictionary<string, string> cached = new Dictionary<string, string>();
   private List<MpuiCatalogEntry> entries = new List<MpuiCatalogEntry>();
 
   public MpuiAppGui(string baseUrl) {
@@ -344,6 +346,10 @@ public class MpuiAppGui : Form {
       MpuiAppInfo info = MpuiJson.Info(MpuiJson.Get(baseUrl + "/api/app"));
       double mb = info.cache == null ? 0.0 : info.cache.bytes / 1048576.0;
       int n = info.cache == null ? 0 : info.cache.count;
+      cached.Clear();
+      if (info.cache != null && info.cache.entries != null) {
+        foreach (MpuiCacheEntry ce in info.cache.entries) cached[ce.id] = ce.version;
+      }
       string text = n + " installers cached (" + mb.ToString("0.0") + " MB)";
       if (info.update != null && info.update.updateAvailable) {
         text += "   -   update available: v" + info.update.latest + "  (mpui self-update)";
@@ -354,16 +360,29 @@ public class MpuiAppGui : Form {
       infoText = text;
       infoLoaded = true;
       if (!busy && !done) sub.Text = text;
+      FillApps(search.Text);
     } catch { }
   }
 
   private void FillApps(string filter) {
+    // Preserve ticked selections across re-renders (search, job refresh).
+    List<string> checkedIds = new List<string>();
+    foreach (int idx in apps.CheckedIndices) {
+      string raw = (string)apps.Items[idx];
+      int p = raw.LastIndexOf('(');
+      if (p >= 0) checkedIds.Add(raw.Substring(p + 1, raw.Length - p - 2));
+    }
+
     apps.BeginUpdate(); apps.Items.Clear();
     string f = (filter == null ? "" : filter.ToLower());
     for (int i = 0; i < entries.Count; i++) {
       MpuiCatalogEntry e = entries[i];
       string hay = (e.id + " " + e.name + " " + (e.description == null ? "" : e.description)).ToLower();
-      if (f.Length == 0 || hay.IndexOf(f) >= 0) apps.Items.Add(e.name + "  (" + e.id + ")");
+      if (f.Length == 0 || hay.IndexOf(f) >= 0) {
+        string mark = cached.ContainsKey(e.id) ? "\\u2713  " : "";
+        apps.Items.Add(mark + e.name + "  (" + e.id + ")");
+        if (checkedIds.Contains(e.id)) apps.SetItemChecked(apps.Items.Count - 1, true);
+      }
     }
     apps.EndUpdate();
   }
@@ -400,6 +419,9 @@ public class MpuiAppGui : Form {
         if (infoText.Length > 0) sub.Text = sub.Text + "   |   " + infoText;
         timer.Stop(); busy = false;
         install.Enabled = true; cache.Enabled = true;
+        // Refresh the ✓ marks (newly cached apps) and the status line.
+        infoLoaded = false;
+        RefreshInfo();
       }
     } catch { }
   }
