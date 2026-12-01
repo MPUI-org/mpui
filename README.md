@@ -20,7 +20,10 @@ It comes in three flavors that share one engine:
 - **Universal** — one catalog, three operating systems, x64 + ARM64. The same
   bundle installs everywhere; MPUI picks the right build per machine.
 - **Silent installs** — every catalog entry must install unattended. No
-  click-through wizards, no toolbars, no "next, next, finish".
+  click-through wizards, no toolbars, no "next, next, finish". On Windows,
+  per-machine installers (VLC, 7-Zip, …) that need administrator rights are
+  retried elevated automatically — expect a single UAC prompt when MPUI itself
+  is not running as administrator.
 - **Installer caching** — each installer is downloaded **once**, checksum-verified
   and stored in the cache **alongside the app** (`<app folder>/data/cache` for
   standalone executables). Re-installing, repairing or setting up a second

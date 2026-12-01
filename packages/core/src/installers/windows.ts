@@ -1,10 +1,35 @@
 import type { Artifact } from "../manifest.js";
-import { runCommand, type RunResult } from "./exec.js";
+import {
+  isElevationRequired,
+  runCommand,
+  runElevatedWindows,
+  type RunResult,
+} from "./exec.js";
 
 /**
  * Windows install strategies.
  * Every method is silent by design (MPUI must never block on a GUI prompt).
  */
+
+/**
+ * Run a Windows file installer. Per-machine installers (VLC, 7-Zip, ...)
+ * carry a requireAdministrator manifest: spawning them from a non-elevated
+ * process fails with EACCES (ERROR_ELEVATION_REQUIRED), so retry elevated —
+ * one UAC prompt, then the installer runs silently.
+ */
+async function runFileInstaller(
+  file: string,
+  args: string[],
+): Promise<RunResult> {
+  try {
+    return await runCommand(file, args);
+  } catch (error) {
+    if (isElevationRequired(error)) {
+      return runElevatedWindows(file, args);
+    }
+    throw error;
+  }
+}
 
 export async function installWindows(
   artifact: Artifact,
@@ -17,7 +42,7 @@ export async function installWindows(
       }
       return {
         method: "msiexec",
-        result: await runCommand("msiexec", [
+        result: await runFileInstaller("msiexec", [
           "/i",
           filePath,
           "/qn",
@@ -38,7 +63,7 @@ export async function installWindows(
       }
       return {
         method: "exe-silent",
-        result: await runCommand(filePath, silentArgs.split(/\s+/)),
+        result: await runFileInstaller(filePath, silentArgs.split(/\s+/)),
       };
     }
 

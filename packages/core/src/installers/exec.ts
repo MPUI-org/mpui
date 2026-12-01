@@ -67,3 +67,35 @@ export async function runCommand(
     });
   });
 }
+
+/**
+ * Run a Windows process elevated (UAC prompt, then silent execution).
+ * Used when an installer requires administrator rights — spawning such an
+ * exe directly fails with EACCES (ERROR_ELEVATION_REQUIRED).
+ */
+export async function runElevatedWindows(
+  file: string,
+  args: string[],
+): Promise<RunResult> {
+  const quote = (value: string) => value.replace(/'/g, "''");
+  const argList = args.map((a) => `'${quote(a)}'`).join(",");
+  return runCommand(
+    "powershell",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `Start-Process -FilePath '${quote(file)}' -ArgumentList @(${argList}) -Verb RunAs -Wait`,
+    ],
+    { capture: true },
+  );
+}
+
+/** True when a spawn failed because the target needs administrator rights. */
+export function isElevationRequired(error: unknown): boolean {
+  const err = error as NodeJS.ErrnoException;
+  return (
+    process.platform === "win32" &&
+    (err?.code === "EACCES" || err?.code === "EPERM")
+  );
+}
