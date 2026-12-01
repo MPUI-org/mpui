@@ -120,9 +120,14 @@ public class MpuiInstallerGui : Form {
     this.stateFile = stateFile;
     Text = "MPUI Installer";
     Size = new Size(560, 470); MinimumSize = new Size(460, 380);
+    ClientSize = new Size(544, 436);
     StartPosition = FormStartPosition.CenterScreen;
     FormBorderStyle = FormBorderStyle.Sizable;
+    AutoScaleMode = AutoScaleMode.Font;
     BackColor = Color.White;
+
+    int W = ClientSize.Width;
+    int H = ClientSize.Height;
 
     Panel head = new Panel();
     head.Dock = DockStyle.Top; head.Height = 88; head.BackColor = MpuiTheme.Accent;
@@ -131,18 +136,20 @@ public class MpuiInstallerGui : Form {
     head.Controls.Add(title); head.Controls.Add(sub);
 
     list = new ListBox();
-    list.Location = new Point(16, 104); list.Size = new Size(528, 236);
+    list.Location = new Point(16, 104);
+    list.Size = new Size(W - 32, H - 200);
     list.Font = new Font("Segoe UI", 10); list.BorderStyle = BorderStyle.None;
     list.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
 
     bar = new ProgressBar();
-    bar.Location = new Point(16, 352); bar.Size = new Size(528, 22);
+    bar.Location = new Point(16, H - 84);
+    bar.Size = new Size(W - 32, 20);
     bar.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
 
-    status = MpuiTheme.Label("", 16, 382, 9, FontStyle.Regular, MpuiTheme.Muted);
+    status = MpuiTheme.Label("", 16, H - 56, 9, FontStyle.Regular, MpuiTheme.Muted);
     status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
 
-    close = MpuiTheme.Button("Close", 414, 404, 130, 34, true);
+    close = MpuiTheme.Button("Close", W - 146, H - 44, 130, 34, true);
     close.Enabled = false;
     close.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
     close.Click += delegate { Close(); };
@@ -188,7 +195,12 @@ public class MpuiAppGui : Form {
     this.baseUrl = baseUrl;
     Text = "MPUI - Multi Platform Universal Installer";
     Size = new Size(760, 600); StartPosition = FormStartPosition.CenterScreen;
+    ClientSize = new Size(744, 568);
     MinimumSize = new Size(700, 520); BackColor = Color.White;
+    AutoScaleMode = AutoScaleMode.Font;
+
+    int W = ClientSize.Width;
+    int H = ClientSize.Height;
 
     Panel head = new Panel();
     head.Dock = DockStyle.Top; head.Height = 88; head.BackColor = MpuiTheme.Accent;
@@ -199,13 +211,14 @@ public class MpuiAppGui : Form {
     search = new TextBox();
     search.Location = new Point(16, 104); search.Size = new Size(360, 24);
     search.Font = new Font("Segoe UI", 10);
-    search.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+    search.Anchor = AnchorStyles.Top | AnchorStyles.Left;
     search.TextChanged += delegate { FillApps(search.Text); };
 
     apps = new CheckedListBox();
-    apps.Location = new Point(16, 138); apps.Size = new Size(360, 320);
+    apps.Location = new Point(16, 138);
+    apps.Size = new Size(360, H - 254);
     apps.Font = new Font("Segoe UI", 10); apps.IntegralHeight = false;
-    apps.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+    apps.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
     apps.SelectedIndexChanged += delegate {
       int i = apps.SelectedIndex;
       desc.Text = (i >= 0 && i < entries.Count) ? entries[i].description : "";
@@ -215,15 +228,15 @@ public class MpuiAppGui : Form {
     desc.MaximumSize = new Size(330, 0);
     desc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
-    install = MpuiTheme.Button("Install on this PC", 396, 200, 330, 42, true);
+    install = MpuiTheme.Button("Install on this PC", W - 348, 200, 330, 42, true);
     install.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-    cache = MpuiTheme.Button("Cache for offline use", 396, 252, 330, 42, false);
+    cache = MpuiTheme.Button("Cache for offline use", W - 348, 252, 330, 42, false);
     cache.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
     cacheCheck = new CheckBox();
     cacheCheck.Text = "Cache installers for offline use (keeps them after install)";
     cacheCheck.Checked = true;
-    cacheCheck.Location = new Point(398, 302); cacheCheck.AutoSize = true;
+    cacheCheck.Location = new Point(W - 346, 302); cacheCheck.AutoSize = true;
     cacheCheck.Font = new Font("Segoe UI", 8.5f, FontStyle.Regular);
     cacheCheck.ForeColor = MpuiTheme.Muted;
     cacheCheck.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -232,18 +245,20 @@ public class MpuiAppGui : Form {
     cache.Click += delegate { StartJob(baseUrl + "/api/download"); };
 
     log = new ListBox();
-    log.Location = new Point(16, 470); log.Size = new Size(712, 64);
+    log.Location = new Point(16, H - 112);
+    log.Size = new Size(W - 32, 56);
     log.Font = new Font("Segoe UI", 9); log.BorderStyle = BorderStyle.None;
     log.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
 
     bar = new ProgressBar();
-    bar.Location = new Point(16, 542); bar.Size = new Size(480, 20);
+    bar.Location = new Point(16, H - 48);
+    bar.Size = new Size(W - 156, 20);
     bar.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
 
-    status = MpuiTheme.Label("", 16, 566, 9, FontStyle.Regular, MpuiTheme.Muted);
+    status = MpuiTheme.Label("", 16, H - 24, 9, FontStyle.Regular, MpuiTheme.Muted);
     status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
 
-    close = MpuiTheme.Button("Close", 608, 538, 120, 34, false);
+    close = MpuiTheme.Button("Close", W - 136, H - 52, 120, 34, false);
     close.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
     close.Click += delegate { Close(); };
 
