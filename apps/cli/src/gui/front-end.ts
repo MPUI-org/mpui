@@ -23,7 +23,7 @@ export function guiStateFile(): string {
 }
 
 /** Windows: PowerShell WinForms window. */
-function buildWindowsGuiScript(stateFile: string): string {
+export function buildWindowsGuiScript(stateFile: string): string {
   return `
 param([string]$StateFile = '${stateFile.replace(/'/g, "''")}')
 Add-Type -AssemblyName System.Windows.Forms
@@ -116,7 +116,7 @@ $timer.Add_Tick({
                 default     { $icon = [string][char]0x25CB }
             }
             $line = "$icon  $($a.name)"
-            if ($a.message) { $line = "$line  —  $($a.message)" }
+            if ($a.message) { $line = "$line  -  $($a.message)" }
             [void]$list.Items.Add($line)
         }
         $list.EndUpdate()
@@ -132,7 +132,7 @@ $timer.Add_Tick({
             if ($state.ok) {
                 $subtitle.Text = 'All apps installed successfully.'
             } else {
-                $subtitle.Text = 'Finished with errors — see the list for details.'
+                $subtitle.Text = 'Finished with errors - see the list for details.'
             }
         }
     } catch { }
@@ -216,26 +216,41 @@ export async function launchInstallerGui(options: {
         os.tmpdir(),
         `mpui-gui-${process.pid}.ps1`,
       );
-      await fs.writeFile(
-        scriptPath,
-        buildWindowsGuiScript(options.stateFile),
-        "utf8",
-      );
-      const child: ChildProcess = spawn(
+      const script = buildWindowsGuiScript(options.stateFile);
+      // UTF-8 BOM: PowerShell 5.1 otherwise parses the script as ANSI and
+      // any non-ASCII byte can silently break it.
+      await fs.writeFile(scriptPath, `\uFEFF${script}`, "utf8");
+
+      const logFile = path.join(os.tmpdir(), "mpui-gui.log");
+      const log = (line: string) =>
+        fs.appendFile(
+          logFile,
+          `[${new Date().toISOString()}] ${line}\n`,
+          "utf8",
+        ).catch(() => {});
+
+      const child = spawn(
         "powershell",
         [
           "-NoProfile",
           "-STA",
           "-ExecutionPolicy",
           "Bypass",
+          "-WindowStyle",
+          "Hidden",
           "-File",
           scriptPath,
           "-StateFile",
           options.stateFile,
         ],
-        { stdio: "ignore", windowsHide: false },
+        { stdio: ["ignore", "ignore", "pipe"], windowsHide: true },
       );
-      child.on("error", () => {});
+      void log(`gui: launched powershell pid=${child.pid} script=${scriptPath}`);
+      child.stderr?.on("data", (data: Buffer) =>
+        void log(`gui: powershell stderr: ${String(data).trim()}`),
+      );
+      child.on("error", (error) => void log(`gui: spawn error: ${error.message}`));
+      child.on("exit", (code) => void log(`gui: powershell exited code=${code}`));
       return {
         refresh: write,
         // The window stays open with the final summary until the user closes
