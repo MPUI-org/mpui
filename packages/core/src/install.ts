@@ -232,7 +232,9 @@ export async function installApps(
         : `${item.artifact.format}:${item.artifact.packageId}`;
       onEvent({ type: "install-start", app: item.manifest.id, method });
 
-      const installed = await installArtifact(item, filePath);
+      const installed = await installArtifact(item, filePath, () =>
+        onEvent({ type: "elevation-required", app: item.manifest.id }),
+      );
       onEvent({
         type: "install-done",
         app: item.manifest.id,

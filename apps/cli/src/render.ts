@@ -82,6 +82,13 @@ export function createEventRenderer(): MpuiEventHandler {
       case "install-start":
         log(pc.blue(`⚙ ${event.app}: installing (${event.method})`));
         break;
+      case "elevation-required":
+        log(
+          pc.yellow(
+            `🔐 ${event.app}: waiting for administrator approval (UAC prompt)…`,
+          ),
+        );
+        break;
       case "install-done":
         log(pc.green(`✓ ${event.app}: installer finished (exit ${event.exitCode})`));
         break;

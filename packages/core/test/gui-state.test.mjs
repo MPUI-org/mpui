@@ -63,6 +63,21 @@ test("gui tracker reports failures and finishes", () => {
   assert.match(state.message, /errors/i);
 });
 
+test("gui tracker shows the UAC wait during installation", () => {
+  const t = tracker();
+  t.begin();
+  t.apply({ type: "install-start", app: "firefox", method: "exe-silent" });
+  t.apply({ type: "elevation-required", app: "firefox" });
+
+  const state = t.state;
+  assert.equal(state.apps[0].phase, "installing");
+  assert.match(state.apps[0].message, /admin approval/);
+  assert.match(state.message, /administrator approval/);
+
+  t.apply({ type: "install-done", app: "firefox", exitCode: 0 });
+  assert.equal(t.state.apps[0].phase, "done");
+});
+
 test("gui tracker counts skipped apps as terminal", () => {
   const t = tracker();
   t.finish([

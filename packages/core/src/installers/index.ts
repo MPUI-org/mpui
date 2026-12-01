@@ -17,12 +17,13 @@ export interface InstallArtifactResult {
 export async function installArtifact(
   item: PlannedItem,
   filePath?: string,
+  onElevation?: () => void,
 ): Promise<InstallArtifactResult> {
   const { artifact, platform } = item;
 
   switch (platform) {
     case "windows":
-      return installWindows(artifact, filePath);
+      return installWindows(artifact, filePath, onElevation);
 
     case "macos":
       return installMacos(artifact, filePath);

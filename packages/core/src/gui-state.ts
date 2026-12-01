@@ -111,6 +111,15 @@ export class GuiStateTracker {
         this.message = `Installing ${event.app}…`;
         break;
       }
+      case "elevation-required": {
+        const app = this.find(event.app);
+        if (app) {
+          app.phase = "installing";
+          app.message = "waiting for admin approval (UAC)";
+        }
+        this.message = "Waiting for administrator approval (UAC prompt)…";
+        break;
+      }
       case "install-done": {
         const app = this.find(event.app);
         if (app) {

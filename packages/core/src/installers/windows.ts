@@ -20,11 +20,13 @@ import {
 async function runFileInstaller(
   file: string,
   args: string[],
+  onElevation?: () => void,
 ): Promise<RunResult> {
   try {
     return await runCommand(file, args);
   } catch (error) {
     if (isElevationRequired(error)) {
+      onElevation?.();
       return runElevatedWindows(file, args);
     }
     throw error;
@@ -34,6 +36,7 @@ async function runFileInstaller(
 export async function installWindows(
   artifact: Artifact,
   filePath: string | undefined,
+  onElevation?: () => void,
 ): Promise<{ method: string; result: RunResult }> {
   switch (artifact.format) {
     case "msi": {
@@ -42,12 +45,11 @@ export async function installWindows(
       }
       return {
         method: "msiexec",
-        result: await runFileInstaller("msiexec", [
-          "/i",
-          filePath,
-          "/qn",
-          "/norestart",
-        ]),
+        result: await runFileInstaller(
+          "msiexec",
+          ["/i", filePath, "/qn", "/norestart"],
+          onElevation,
+        ),
       };
     }
 
@@ -63,7 +65,11 @@ export async function installWindows(
       }
       return {
         method: "exe-silent",
-        result: await runFileInstaller(filePath, silentArgs.split(/\s+/)),
+        result: await runFileInstaller(
+          filePath,
+          silentArgs.split(/\s+/),
+          onElevation,
+        ),
       };
     }
 
