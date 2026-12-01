@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { runCommand } from "./installers/exec.js";
+import { runCommand, runElevatedWindows } from "./installers/exec.js";
 import { noopEventHandler, type MpuiEventHandler } from "./events.js";
 import {
   expandPlaceholders,
@@ -132,20 +132,6 @@ export function describeStep(
     default:
       return (step as { type: string }).type;
   }
-}
-
-async function runElevatedWindows(file: string, args: string[]): Promise<void> {
-  const argList = args.map((a) => `'${psQuote(a)}'`).join(",");
-  await runCommand(
-    "powershell",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `Start-Process -FilePath '${psQuote(file)}' -ArgumentList @(${argList}) -Verb RunAs -Wait`,
-    ],
-    { capture: true },
-  );
 }
 
 async function execCommandStep(step: Extract<LocalStep, { type: "command" }>, manifestDir: string, vars: LocalPlaceholders): Promise<void> {

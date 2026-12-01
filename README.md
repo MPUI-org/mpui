@@ -22,8 +22,8 @@ It comes in three flavors that share one engine:
 - **Silent installs** — every catalog entry must install unattended. No
   click-through wizards, no toolbars, no "next, next, finish". On Windows,
   per-machine installers (VLC, 7-Zip, …) that need administrator rights are
-  retried elevated automatically — expect a single UAC prompt when MPUI itself
-  is not running as administrator.
+  retried elevated automatically — a single UAC prompt that names **MPUI**
+  (the app elevates itself to run the installer, not a generic shell).
 - **Installer caching** — each installer is downloaded **once**, checksum-verified
   and stored in the cache **alongside the app** (`<app folder>/data/cache` for
   standalone executables). Re-installing, repairing or setting up a second

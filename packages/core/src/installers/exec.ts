@@ -72,21 +72,49 @@ export async function runCommand(
  * Run a Windows process elevated (UAC prompt, then silent execution).
  * Used when an installer requires administrator rights — spawning such an
  * exe directly fails with EACCES (ERROR_ELEVATION_REQUIRED).
+ *
+ * The elevation request is made by MPUI's own executable (hidden, elevated
+ * re-launch of `__elevated-run`), so the UAC consent dialog names our app
+ * instead of a generic shell.
  */
+
+/** Command that acts as MPUI's elevated runner (set by the CLI at startup). */
+let elevator: string[] | null = null;
+
+export function setElevator(command: string[]): void {
+  elevator = command;
+}
+
 export async function runElevatedWindows(
   file: string,
   args: string[],
 ): Promise<RunResult> {
   const quote = (value: string) => value.replace(/'/g, "''");
-  const argList = args.map((a) => `'${quote(a)}'`).join(",");
+  const base = elevator ?? [process.execPath];
+  const exe = base[0] ?? process.execPath;
+  const forward = base.slice(1);
+  // Base64: Start-Process joins ArgumentList naively and eats embedded
+  // quotes — a base64 payload survives the round trip untouched.
+  const payload = Buffer.from(JSON.stringify({ file, args }), "utf8").toString(
+    "base64",
+  );
+
+  const argList = [
+    ...forward.map((a) => `'${quote(a)}'`),
+    `'__elevated-run'`,
+    `'${quote(payload)}'`,
+  ].join(",");
+
+  const script = [
+    `$p = Start-Process -FilePath '${quote(exe)}'`,
+    `-ArgumentList @(${argList})`,
+    `-Verb RunAs -Wait -WindowStyle Hidden -PassThru`,
+    `; exit $p.ExitCode`,
+  ].join(" ");
+
   return runCommand(
     "powershell",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `Start-Process -FilePath '${quote(file)}' -ArgumentList @(${argList}) -Verb RunAs -Wait`,
-    ],
+    ["-NoProfile", "-NonInteractive", "-Command", script],
     { capture: true },
   );
 }
