@@ -16,6 +16,8 @@ import { hashFile } from "./download.js";
 export interface CacheEntry {
   key: string;
   id: string;
+  /** App display name (kept so the cache folder is self-describing). */
+  name?: string;
   version: string;
   platform: PlatformId;
   arch: ArchId;
@@ -75,6 +77,43 @@ export class InstallerCache {
     } catch {
       await this.saveIndex({ schemaVersion: 1, entries: [] });
     }
+    // Self-heal: if the index is empty but meta files exist (e.g. the folder
+    // was copied from another machine), rebuild the index from them.
+    const index = await this.loadIndex();
+    if (index.entries.length === 0) {
+      const rebuilt = await this.rebuildFromMeta();
+      if (rebuilt.length > 0) {
+        await this.saveIndex({ schemaVersion: 1, entries: rebuilt });
+      }
+    }
+  }
+
+  /** Rebuild cache metadata from the <file>.meta.json files in objects/. */
+  async rebuildFromMeta(): Promise<CacheEntry[]> {
+    const entries: CacheEntry[] = [];
+    let names: string[] = [];
+    try {
+      names = await fs.readdir(this.objectsDir);
+    } catch {
+      return entries;
+    }
+    for (const name of names) {
+      if (!name.endsWith(".meta.json")) continue;
+      try {
+        const raw = await fs.readFile(path.join(this.objectsDir, name), "utf8");
+        const entry = JSON.parse(raw) as CacheEntry;
+        if (entry && entry.fileName) entries.push(entry);
+      } catch {
+        // ignore broken meta files
+      }
+    }
+    return entries;
+  }
+
+  /** Persist an entry's metadata next to its installer file. */
+  private async saveMeta(entry: CacheEntry): Promise<void> {
+    const metaFile = path.join(this.objectsDir, `${entry.fileName}.meta.json`);
+    await fs.writeFile(metaFile, JSON.stringify(entry, null, 2), "utf8");
   }
 
   private async loadIndex(): Promise<CacheIndexFile> {
@@ -117,6 +156,7 @@ export class InstallerCache {
    */
   async add(input: {
     id: string;
+    name?: string;
     version: string;
     platform: PlatformId;
     arch: ArchId;
@@ -136,9 +176,13 @@ export class InstallerCache {
 
     const now = new Date().toISOString();
     const stat = await fs.stat(dest);
+    const previous = (await this.loadIndex()).entries.find(
+      (e) => e.fileName === fileName,
+    );
     const entry: CacheEntry = {
       key: cacheKey(input.id, input.version, input.platform, input.arch),
       id: input.id,
+      name: input.name,
       version: input.version,
       platform: input.platform,
       arch: input.arch,
@@ -146,15 +190,31 @@ export class InstallerCache {
       sha256: input.sha256,
       sizeBytes: stat.size,
       fileName,
-      cachedAt: now,
+      cachedAt: previous?.cachedAt ?? now,
       lastUsedAt: now,
       verified: input.verified,
     };
 
     const index = await this.loadIndex();
-    index.entries = index.entries.filter((e) => e.key !== entry.key);
+    // Replace by key (same app/version/target) and by fileName (same URL):
+    // both can collide with a differently-named previous download.
+    const replaced = index.entries.filter(
+      (e) =>
+        (e.key === entry.key || e.fileName === entry.fileName) &&
+        e.fileName !== entry.fileName,
+    );
+    for (const old of replaced) {
+      await fs.rm(this.pathOf(old), { force: true });
+      await fs.rm(path.join(this.objectsDir, `${old.fileName}.meta.json`), {
+        force: true,
+      });
+    }
+    index.entries = index.entries.filter(
+      (e) => e.key !== entry.key && e.fileName !== entry.fileName,
+    );
     index.entries.push(entry);
     await this.saveIndex(index);
+    await this.saveMeta(entry);
     return entry;
   }
 
@@ -165,6 +225,7 @@ export class InstallerCache {
     if (entry) {
       entry.lastUsedAt = new Date().toISOString();
       await this.saveIndex(index);
+      await this.saveMeta(entry);
     }
   }
 
@@ -240,6 +301,9 @@ export class InstallerCache {
 
     for (const entry of removed) {
       await fs.rm(this.pathOf(entry), { force: true });
+      await fs.rm(path.join(this.objectsDir, `${entry.fileName}.meta.json`), {
+        force: true,
+      });
     }
     await this.saveIndex(index);
     return removed;

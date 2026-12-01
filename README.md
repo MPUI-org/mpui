@@ -177,6 +177,16 @@ drive — travels with its installers). Runs from source use `~/.mpui` unless a
 | `mpui cache clean --yes` | delete everything |
 | `mpui download <apps…>` | pre-cache installers without installing |
 
+Each cached installer is stored **with its metadata**: a `<file>.meta.json`
+sidecar (app name, version, source URL, checksum, timestamps) sits next to the
+installer in `cache/objects/`, so the folder is self-describing — copy it to
+another machine and MPUI rebuilds its index automatically.
+
+Caching is also an **update action**: ticking apps and hitting *Cache only*
+(or `mpui download`) re-fetches their installers and reports `cache updated`
+or `cache up to date`, replacing stale entries (changed URL/checksum or
+rolling `latest` versions) in place.
+
 Downloads are resumable (HTTP Range) and verified against the manifest's
 `sha256` when present. Cached files are reused across installs and bundles.
 

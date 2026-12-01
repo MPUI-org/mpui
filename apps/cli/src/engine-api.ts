@@ -128,12 +128,21 @@ export function createEngineApi(): EngineApi {
             catalog,
             cache,
             onEvent,
+            // Explicit cache action: update the cache (re-fetch + compare).
+            refresh: true,
           });
           items.push({
             id: item.manifest.id,
             name: item.manifest.name,
             status: "installed",
-            message: ensured.fromCache ? "already cached" : "cached",
+            message:
+              ensured.status === "updated"
+                ? "cache updated"
+                : ensured.status === "current"
+                  ? "cache up to date"
+                  : ensured.status === "cached"
+                    ? "cached"
+                    : "downloaded",
           });
         } catch (error) {
           items.push({

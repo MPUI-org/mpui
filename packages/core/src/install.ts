@@ -1,6 +1,6 @@
 import path from "node:path";
 import fs from "node:fs/promises";
-import { InstallerCache, cacheKey } from "./cache.js";
+import { InstallerCache, cacheKey, type CacheEntry } from "./cache.js";
 import { getConfig } from "./config.js";
 import { downloadFile } from "./download.js";
 import { detectTarget, type Target } from "./detect.js";
@@ -45,21 +45,30 @@ export interface InstallAppsResult {
 export interface EnsuredArtifact {
   path: string;
   fromCache: boolean;
+  /**
+   * hit      – fresh cache entry reused
+   * current  – explicit refresh ran; the cached installer is unchanged
+   * updated  – explicit refresh replaced the cached installer
+   * cached   – downloaded and stored in the cache
+   * downloaded – downloaded without storing (storeInCache: false)
+   */
+  status: "hit" | "current" | "updated" | "cached" | "downloaded";
 }
 
 function defaultDownloadDir(cache: InstallerCache): string {
   return path.join(cache.rootDir, "downloads");
 }
 
-/** Get the installer file for an item: cache hit or download + verify + cache. */
+/** Get the installer file for an item: cache hit, refresh, or download. */
 export async function ensureArtifact(
   item: PlannedItem,
-  options: InstallAppsOptions & { cache: InstallerCache },
+  options: InstallAppsOptions & { cache: InstallerCache; refresh?: boolean },
 ): Promise<EnsuredArtifact> {
   const { cache, onEvent = noopEventHandler } = options;
   const { artifact, manifest, platform, arch } = item;
   const key = cacheKey(manifest.id, artifact.version, platform, arch);
 
+  let entry: CacheEntry | undefined;
   if (options.useCache !== false) {
     const candidates = await cache.find({
       id: manifest.id,
@@ -67,17 +76,31 @@ export async function ensureArtifact(
       platform,
       arch,
     });
-    for (const entry of candidates) {
-      const file = cache.pathOf(entry);
+    for (const candidate of candidates) {
       try {
-        await fs.access(file);
-        await cache.touch(key);
-        onEvent({ type: "cache-hit", app: manifest.id, path: file });
-        return { path: file, fromCache: true };
+        await fs.access(cache.pathOf(candidate));
+        entry = candidate;
+        break;
       } catch {
         // Stale entry: fall through to downloading.
       }
     }
+  }
+
+  // The cached entry is stale when the manifest now points somewhere else.
+  const manifestChanged = Boolean(
+    entry &&
+      (entry.url !== artifact.url ||
+        (artifact.sha256 && entry.sha256 !== artifact.sha256)),
+  );
+
+  if (entry && !manifestChanged) {
+    if (!options.refresh) {
+      await cache.touch(key);
+      onEvent({ type: "cache-hit", app: manifest.id, path: cache.pathOf(entry) });
+      return { path: cache.pathOf(entry), fromCache: true, status: "hit" };
+    }
+    // Explicit "update the cache": re-download and compare below.
   }
 
   const url = artifact.url;
@@ -107,12 +130,21 @@ export async function ensureArtifact(
     sha256: download.sha256,
   });
 
-  if (options.storeInCache === false) {
-    return { path: download.path, fromCache: false };
+  // Explicit refresh with an unchanged download: keep the old entry fresh.
+  if (entry && !manifestChanged && entry.sha256 === download.sha256) {
+    await fs.rm(download.path, { force: true });
+    await cache.touch(key);
+    onEvent({ type: "cache-hit", app: manifest.id, path: cache.pathOf(entry) });
+    return { path: cache.pathOf(entry), fromCache: true, status: "current" };
   }
 
-  const entry = await cache.add({
+  if (options.storeInCache === false) {
+    return { path: download.path, fromCache: false, status: "downloaded" };
+  }
+
+  const stored = await cache.add({
     id: manifest.id,
+    name: manifest.name,
     version: artifact.version,
     platform,
     arch,
@@ -121,7 +153,11 @@ export async function ensureArtifact(
     sha256: download.sha256,
     verified: Boolean(artifact.sha256),
   });
-  return { path: cache.pathOf(entry), fromCache: false };
+  return {
+    path: cache.pathOf(stored),
+    fromCache: false,
+    status: entry || manifestChanged ? "updated" : "cached",
+  };
 }
 
 /** Install every app in a bundle (per-item errors do not abort the run). */

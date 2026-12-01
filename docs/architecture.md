@@ -84,7 +84,14 @@ non-zero when anything failed.
 - Key: `app@version:platform-arch`; file names include a URL hash so changed
   download URLs never collide.
 - `index.json` tracks size, checksum, `cachedAt`/`lastUsedAt` and whether the
-  file was checksum-verified at admission time.
+  file was checksum-verified at admission time. Every entry also gets a
+  `<file>.meta.json` **sidecar** (full metadata incl. app name) next to its
+  installer, and the index **self-heals** from those sidecars when missing
+  (copied cache folders keep working).
+- Explicit cache actions (*Cache only*, `mpui download`) are **update
+  actions**: installers are re-fetched and compared by checksum, reporting
+  `cache up to date` or `cache updated` and replacing stale entries in place
+  (changed URL/manifest checksum, rolling `latest` versions).
 - `cache verify` re-hashes everything; `cache prune` evicts LRU entries against
   `--max-age`/`--max-size` limits; `cache clean` wipes the cache.
 - Downloads stream to `<cache>/downloads/*.part` and are renamed into

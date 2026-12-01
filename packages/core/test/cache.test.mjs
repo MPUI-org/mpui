@@ -116,3 +116,52 @@ test("verify detects corruption and clear empties the cache", async () => {
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("each entry stores a meta file beside its installer", async () => {
+  const { dir, cache } = await makeCache();
+  try {
+    const entry = await addEntry(cache, "app", "1.0", "installer-bytes");
+    const metaFile = path.join(
+      cache.objectsDir,
+      `${entry.fileName}.meta.json`,
+    );
+    const meta = JSON.parse(await fs.readFile(metaFile, "utf8"));
+    assert.equal(meta.id, "app");
+    assert.equal(meta.fileName, entry.fileName);
+    assert.equal(meta.sha256, entry.sha256);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("index self-heals from meta files (copying the folder keeps the cache)", async () => {
+  const { dir, cache } = await makeCache();
+  try {
+    await addEntry(cache, "app", "1.0", "installer-bytes");
+    // Simulate a copied cache folder: metadata index is gone.
+    await fs.rm(path.join(dir, "index.json"));
+
+    const healed = new InstallerCache(dir);
+    await healed.init();
+    const entries = await healed.list();
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].id, "app");
+    assert.equal(entries[0].sizeBytes, 15);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("prune removes the meta file together with the installer", async () => {
+  const { dir, cache } = await makeCache();
+  try {
+    const entry = await addEntry(cache, "old", "1.0", "aaaa", 30);
+    await cache.prune({ maxAgeDays: 7 });
+    await assert.rejects(fs.access(cache.pathOf(entry)));
+    await assert.rejects(
+      fs.access(path.join(cache.objectsDir, `${entry.fileName}.meta.json`)),
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

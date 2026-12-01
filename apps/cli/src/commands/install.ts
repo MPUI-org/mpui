@@ -166,10 +166,19 @@ export function registerInstallCommands(program: Command): void {
           catalog,
           cache,
           onEvent: createEventRenderer(),
+          refresh: true,
         });
+        const note =
+          ensured.status === "updated"
+            ? "cache updated"
+            : ensured.status === "current"
+              ? "cache up to date"
+              : ensured.status === "cached"
+                ? "cached"
+                : "downloaded";
         log(
           pc.green(
-            `✓ ${item.manifest.id}: ${ensured.fromCache ? "already cached" : "cached"} → ${ensured.path}`,
+            `✓ ${item.manifest.id}: ${note} → ${ensured.path}`,
           ),
         );
       }
