@@ -7,6 +7,7 @@ import type { Command } from "commander";
 import { detectTarget, mpuiHome } from "@mpui/core";
 import { log } from "../render.js";
 import { startStaticServer } from "../static-server.js";
+import { createEngineApi } from "../engine-api.js";
 import { extractEmbeddedWeb, hasEmbeddedWeb } from "../embedded-web.js";
 
 function findWebDist(): string | undefined {
@@ -80,7 +81,11 @@ export function registerUiCommand(program: Command): void {
 
       const port = Number(options.port);
       const templateFile = findTemplateFile();
-      await startStaticServer(root, port, { templateFile });
+      const engine = createEngineApi();
+      await startStaticServer(root, port, {
+        templateFile,
+        api: (req, res, url) => engine.handle(req, res, url),
+      });
       const url = `http://127.0.0.1:${port}`;
       log(pc.green(`✓ MPUI web interface at ${url}`));
       log(pc.dim(`  serving ${root}`));

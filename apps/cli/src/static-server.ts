@@ -28,6 +28,15 @@ export interface StaticServerOptions {
    * "Download installer" button works during local development.
    */
   templateFile?: string;
+  /**
+   * Engine API hook: return true when the request was handled
+   * (used by `mpui ui` to expose install/cache actions to the page).
+   */
+  api?: (
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    url: URL,
+  ) => Promise<boolean>;
 }
 
 export function startStaticServer(
@@ -38,6 +47,10 @@ export function startStaticServer(
   const server = http.createServer(async (req, res) => {
     try {
       const requestUrl = new URL(req.url ?? "/", "http://localhost");
+
+      if (options.api && (await options.api(req, res, requestUrl))) {
+        return;
+      }
 
       // Generated-installer template (mirrors mpui-web/api/template.php).
       if (requestUrl.pathname.endsWith("/api/template.php")) {
