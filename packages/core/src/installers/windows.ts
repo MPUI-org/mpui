@@ -8,10 +8,13 @@ import { runCommand, type RunResult } from "./exec.js";
 
 export async function installWindows(
   artifact: Artifact,
-  filePath: string,
+  filePath: string | undefined,
 ): Promise<{ method: string; result: RunResult }> {
   switch (artifact.format) {
-    case "msi":
+    case "msi": {
+      if (!filePath) {
+        throw new Error("Windows msi installers require a downloaded file");
+      }
       return {
         method: "msiexec",
         result: await runCommand("msiexec", [
@@ -21,8 +24,12 @@ export async function installWindows(
           "/norestart",
         ]),
       };
+    }
 
     case "exe": {
+      if (!filePath) {
+        throw new Error("Windows exe installers require a downloaded file");
+      }
       const silentArgs = artifact.silentArgs;
       if (!silentArgs) {
         throw new Error(
@@ -36,7 +43,12 @@ export async function installWindows(
     }
 
     case "msix":
-    case "appx":
+    case "appx": {
+      if (!filePath) {
+        throw new Error(
+          "Windows msix/appx installers require a downloaded file",
+        );
+      }
       return {
         method: "add-appxpackage",
         result: await runCommand(
@@ -50,6 +62,7 @@ export async function installWindows(
           { capture: true },
         ),
       };
+    }
 
     case "winget":
       return {

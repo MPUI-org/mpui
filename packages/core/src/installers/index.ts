@@ -22,9 +22,6 @@ export async function installArtifact(
 
   switch (platform) {
     case "windows":
-      if (!filePath) {
-        throw new Error("Windows file installers require a downloaded file");
-      }
       return installWindows(artifact, filePath);
 
     case "macos":
