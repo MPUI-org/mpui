@@ -86,12 +86,13 @@ export function registerBundleCommands(program: Command): void {
     .argument("<output>", "output file (e.g. MPUI-MyApps.exe)")
     .argument("<apps...>", "app ids from the catalog")
     .option("--name <name>", "installer name shown to the user", "MPUI selection")
+    .option("--no-cache", "generated installer will NOT cache installers on the PC")
     .action(
       async (
         template: string,
         output: string,
         ids: string[],
-        options: { name: string },
+        options: { name: string; cache: boolean },
       ) => {
         const catalog = createCatalog();
         const manifests: Record<string, string> = {};
@@ -106,6 +107,7 @@ export function registerBundleCommands(program: Command): void {
           name: options.name,
           apps: ids.map((id) => ({ id })),
           manifests,
+          cache: options.cache,
         });
       },
     );

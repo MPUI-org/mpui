@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import os from "node:os";
 import {
   bundleSchema,
   detectTarget,
@@ -58,6 +59,7 @@ export function createEngineApi(): EngineApi {
     ids: string[],
     catalog: CatalogSource,
     cache: InstallerCache,
+    cacheInstallers = true,
   ): Promise<void> => {
     const bundle: Bundle = {
       schemaVersion: 1,
@@ -91,6 +93,9 @@ export function createEngineApi(): EngineApi {
         catalog,
         target: detectTarget(),
         cache,
+        useCache: cacheInstallers,
+        storeInCache: cacheInstallers,
+        downloadDir: cacheInstallers ? undefined : os.tmpdir(),
         onEvent,
       });
       items = result.items.map((item) => ({
@@ -163,6 +168,16 @@ export function createEngineApi(): EngineApi {
         return true;
       }
 
+      if (url.pathname === "/api/catalog" && req.method === "GET") {
+        try {
+          const index = await createCatalog().getIndex();
+          json(res, 200, { apps: index.apps });
+        } catch (error) {
+          json(res, 502, { error: (error as Error).message });
+        }
+        return true;
+      }
+
       if (url.pathname === "/api/status" && req.method === "GET") {
         json(res, 200, statusDoc ?? { idle: true });
         return true;
@@ -177,14 +192,16 @@ export function createEngineApi(): EngineApi {
           return true;
         }
         let ids: string[];
+        let cacheInstallers = true;
         try {
-          const body = (await readJsonBody(req)) as { ids?: unknown };
+          const body = (await readJsonBody(req)) as { ids?: unknown; cache?: unknown };
           ids = Array.isArray(body.ids)
             ? body.ids.filter(
                 (id): id is string =>
                   typeof id === "string" && /^[a-z0-9][a-z0-9-]*$/.test(id),
               )
             : [];
+          if (body.cache === false) cacheInstallers = false;
         } catch {
           json(res, 400, { error: "invalid JSON body" });
           return true;
@@ -200,7 +217,7 @@ export function createEngineApi(): EngineApi {
         const catalog = createCatalog();
         const cache = createCache();
         void cache.init();
-        void runJob(kind, ids, catalog, cache).catch((error) => {
+        void runJob(kind, ids, catalog, cache, cacheInstallers).catch((error) => {
           busy = false;
           statusDoc = {
             title: "MPUI",

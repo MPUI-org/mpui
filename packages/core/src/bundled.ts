@@ -30,6 +30,11 @@ export interface BundledPayload {
   name: string;
   createdAt?: string;
   apps: BundleApp[];
+  /**
+   * Cache installers on the target PC for offline re-installs (default true).
+   * Set to false for one-shot installs that leave no installer cache behind.
+   */
+  cache?: boolean;
   /** app id -> manifest text (YAML or JSON; parsed at install time). */
   manifests: Record<string, string>;
 }
@@ -57,6 +62,11 @@ function isValidPayload(value: unknown): value is BundledPayload {
       p.manifests &&
       typeof p.manifests === "object",
   );
+}
+
+/** Whether a payload wants installers cached (default: yes). */
+export function payloadCachesInstallers(payload: BundledPayload): boolean {
+  return payload.cache !== false;
 }
 
 /** Locate and parse the trailer at the end of a binary buffer. */
@@ -179,6 +189,7 @@ export function makeBundledPayload(input: {
   name: string;
   apps: BundleApp[];
   manifests: Record<string, string>;
+  cache?: boolean;
 }): BundledPayload {
   return {
     schemaVersion: MANIFEST_SCHEMA_VERSION,
@@ -186,6 +197,7 @@ export function makeBundledPayload(input: {
     name: input.name,
     createdAt: new Date().toISOString(),
     apps: input.apps,
+    cache: input.cache !== false,
     manifests: input.manifests,
   };
 }

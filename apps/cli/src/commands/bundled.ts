@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import pc from "picocolors";
@@ -7,6 +8,7 @@ import {
   EmbeddedCatalog,
   GuiStateTracker,
   installApps,
+  payloadCachesInstallers,
   readBundledPayload,
   writeBundledExecutable,
   makeBundledPayload,
@@ -103,9 +105,13 @@ export async function runBundledInstaller(
     void frontEnd.refresh(tracker.state);
   };
 
+  const cacheInstallers = payloadCachesInstallers(payload);
   const result = await installApps(bundle, {
     catalog,
     cache: createCache(),
+    useCache: cacheInstallers,
+    storeInCache: cacheInstallers,
+    downloadDir: cacheInstallers ? undefined : os.tmpdir(),
     onEvent,
   });
 
@@ -124,12 +130,22 @@ async function runConsole(
 ): Promise<void> {
   log(pc.bold(`MPUI bundled installer — ${payload.name}`));
   log(pc.dim(`  ${payload.apps.length} app(s): ${payload.apps.map((a) => a.id).join(", ")}`));
-  log(pc.dim("  installers are cached locally for fast offline re-installs"));
+  const cacheInstallers = payloadCachesInstallers(payload);
+  log(
+    pc.dim(
+      cacheInstallers
+        ? "  installers are cached locally for fast offline re-installs"
+        : "  installer caching is disabled for this run",
+    ),
+  );
   log("");
 
   const result = await installApps(bundle, {
     catalog,
     cache: createCache(),
+    useCache: cacheInstallers,
+    storeInCache: cacheInstallers,
+    downloadDir: cacheInstallers ? undefined : os.tmpdir(),
     onEvent: createEventRenderer(),
   });
 
@@ -179,11 +195,13 @@ export async function embedBundleIntoExecutable(options: {
   name: string;
   apps: { id: string; version?: string }[];
   manifests: Record<string, string>;
+  cache?: boolean;
 }): Promise<void> {
   const payload = makeBundledPayload({
     name: options.name,
     apps: options.apps,
     manifests: options.manifests,
+    cache: options.cache,
   });
   await writeBundledExecutable(
     path.resolve(options.template),
@@ -207,6 +225,9 @@ export async function inspectExecutable(file: string): Promise<void> {
   }
   log(pc.bold(`${payload.name}`) + pc.dim(` — ${payload.apps.length} app(s)`));
   if (payload.createdAt) log(pc.dim(`  created ${payload.createdAt}`));
+  if (payload.cache === false) {
+    log(pc.dim("  installer caching: disabled on the target PC"));
+  }
   for (const app of payload.apps) {
     log(`  - ${app.id}${app.version ? pc.dim(` (${app.version})`) : ""}`);
   }
