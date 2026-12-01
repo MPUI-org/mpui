@@ -230,7 +230,7 @@ public class MpuiAppGui : Form {
 
     install = MpuiTheme.Button("Install on this PC", W - 348, 200, 330, 42, true);
     install.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-    cache = MpuiTheme.Button("Cache for offline use", W - 348, 252, 330, 42, false);
+    cache = MpuiTheme.Button("Cache only", W - 348, 252, 330, 42, false);
     cache.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
     cacheCheck = new CheckBox();
@@ -248,6 +248,8 @@ public class MpuiAppGui : Form {
 
     install.Click += delegate { StartJob(baseUrl + "/api/install"); };
     cache.Click += delegate { StartJob(baseUrl + "/api/download"); };
+    // "Cache only" is meaningless when caching is turned off.
+    cacheCheck.CheckedChanged += delegate { cache.Enabled = cacheCheck.Checked; };
 
     log = new ListBox();
     log.Location = new Point(16, H - 112);
