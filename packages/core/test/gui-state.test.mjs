@@ -11,9 +11,16 @@ function tracker() {
 
 test("gui tracker starts all apps waiting at 0%", () => {
   const state = tracker().state;
-  assert.equal(state.phase, "installing");
+  assert.equal(state.phase, "waiting");
   assert.equal(state.overallPercent, 0);
   assert.deepEqual(state.apps.map((a) => a.phase), ["waiting", "waiting"]);
+});
+
+test("gui tracker begin() moves to installing", () => {
+  const t = tracker();
+  t.begin("Working…");
+  assert.equal(t.state.phase, "installing");
+  assert.equal(t.state.message, "Working…");
 });
 
 test("gui tracker maps engine events to app phases", () => {

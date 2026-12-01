@@ -113,11 +113,15 @@ public class MpuiJson {
 const CS_INSTALLER_GUI = `
 public class MpuiInstallerGui : Form {
   private Label title; private Label sub; private Label status;
-  private ListBox list; private ProgressBar bar; private Button close;
-  private Timer timer; private string stateFile; private bool done;
+  private ListBox list; private ProgressBar bar;
+  private Button close; private Button installBtn;
+  private CheckBox cacheCheck;
+  private Timer timer; private string stateFile; private string goFile;
+  private bool done; private bool started;
 
-  public MpuiInstallerGui(string stateFile) {
+  public MpuiInstallerGui(string stateFile, string goFile, bool cacheDefault) {
     this.stateFile = stateFile;
+    this.goFile = goFile;
     Text = "MPUI Installer";
     Size = new Size(560, 470); MinimumSize = new Size(460, 380);
     ClientSize = new Size(544, 436);
@@ -132,14 +136,23 @@ public class MpuiInstallerGui : Form {
     Panel head = new Panel();
     head.Dock = DockStyle.Top; head.Height = 88; head.BackColor = MpuiTheme.Accent;
     title = MpuiTheme.Label("MPUI Installer", 18, 12, 14, FontStyle.Bold, Color.White);
-    sub = MpuiTheme.Label("Installing... this window can be closed once the run finishes.", 20, 52, 9, FontStyle.Regular, Color.FromArgb(210, 210, 255));
+    sub = MpuiTheme.Label("Review the selection, then click Install.", 20, 52, 9, FontStyle.Regular, Color.FromArgb(210, 210, 255));
     head.Controls.Add(title); head.Controls.Add(sub);
 
     list = new ListBox();
     list.Location = new Point(16, 104);
-    list.Size = new Size(W - 32, H - 200);
+    list.Size = new Size(W - 32, H - 236);
     list.Font = new Font("Segoe UI", 10); list.BorderStyle = BorderStyle.None;
     list.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+
+    cacheCheck = new CheckBox();
+    cacheCheck.Text = "Cache installers for offline use";
+    cacheCheck.Checked = cacheDefault;
+    cacheCheck.Location = new Point(16, H - 126);
+    cacheCheck.Size = new Size(340, 22);
+    cacheCheck.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
+    cacheCheck.ForeColor = MpuiTheme.Muted;
+    cacheCheck.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
 
     bar = new ProgressBar();
     bar.Location = new Point(16, H - 84);
@@ -149,12 +162,25 @@ public class MpuiInstallerGui : Form {
     status = MpuiTheme.Label("", 16, H - 56, 9, FontStyle.Regular, MpuiTheme.Muted);
     status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
 
-    close = MpuiTheme.Button("Close", W - 146, H - 44, 130, 34, true);
-    close.Enabled = false;
+    installBtn = MpuiTheme.Button("Install", W - 286, H - 44, 130, 34, true);
+    installBtn.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+    installBtn.Click += delegate {
+      if (started) return;
+      started = true;
+      try {
+        System.IO.File.WriteAllText(goFile, "{\\"cache\\":" + (cacheCheck.Checked ? "true" : "false") + "}");
+      } catch { }
+      installBtn.Visible = false;
+      cacheCheck.Visible = false;
+      sub.Text = "Installing... this window can be closed once the run finishes.";
+    };
+
+    close = MpuiTheme.Button("Close", W - 146, H - 44, 130, 34, false);
     close.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
     close.Click += delegate { Close(); };
 
-    Controls.Add(head); Controls.Add(list); Controls.Add(bar); Controls.Add(status); Controls.Add(close);
+    Controls.Add(head); Controls.Add(list); Controls.Add(cacheCheck);
+    Controls.Add(bar); Controls.Add(status); Controls.Add(installBtn); Controls.Add(close);
 
     timer = new Timer(); timer.Interval = 300;
     timer.Tick += delegate { Poll(); };
@@ -165,8 +191,21 @@ public class MpuiInstallerGui : Form {
     try {
       MpuiState s = MpuiJson.State(System.IO.File.ReadAllText(stateFile));
       MpuiTheme.ApplyState(s, title, sub, list, bar, status);
-      if (s != null && "done".Equals(s.phase)) {
-        if (!done) { done = true; timer.Stop(); close.Enabled = true; }
+      if (s == null) return;
+      bool waiting = "waiting".Equals(s.phase);
+      if (waiting) {
+        installBtn.Enabled = true;
+        cacheCheck.Enabled = true;
+        sub.Text = "Review the selection, then click Install.";
+      }
+      if ("done".Equals(s.phase)) {
+        if (!done) {
+          done = true;
+          timer.Stop();
+          close.Enabled = true;
+          installBtn.Visible = false;
+          cacheCheck.Visible = false;
+        }
       }
     } catch { }
   }
@@ -175,7 +214,10 @@ public class MpuiInstallerGui : Form {
   public static void Main(string[] args) {
     Application.EnableVisualStyles();
     Application.SetCompatibleTextRenderingDefault(false);
-    Application.Run(new MpuiInstallerGui(args.Length > 0 ? args[0] : "state.json"));
+    string state = args.Length > 0 ? args[0] : "state.json";
+    string go = args.Length > 1 ? args[1] : state + ".go";
+    bool cacheDefault = args.Length < 3 || !"0".Equals(args[2]);
+    Application.Run(new MpuiInstallerGui(state, go, cacheDefault));
   }
 }
 `;

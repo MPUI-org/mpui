@@ -34,6 +34,8 @@ function log(line: string): void {
 export async function launchInstallerGui(options: {
   stateFile: string;
   title: string;
+  /** Default state of the window's "Cache installers" checkbox. */
+  cacheDefault: boolean;
 }): Promise<GuiHandle | null> {
   if (process.platform !== "win32") {
     log("gui: native GUI is Windows-only for now - using console UI");
@@ -62,14 +64,18 @@ export async function launchInstallerGui(options: {
 
     await enqueueWrite({
       title: options.title,
-      phase: "installing",
+      phase: "waiting",
       apps: [],
       overallPercent: 0,
-      message: "Preparing…",
+      message: "Ready to install.",
       ok: true,
     });
 
-    const pid = launchNativeGui(exe, [options.stateFile]);
+    const pid = launchNativeGui(exe, [
+      options.stateFile,
+      `${options.stateFile}.go`,
+      options.cacheDefault ? "1" : "0",
+    ]);
     if (!pid) {
       log("gui: failed to launch the native installer window");
       return null;

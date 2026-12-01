@@ -24,11 +24,44 @@ import { guiStateFile, launchInstallerGui } from "../gui/front-end.js";
  * "Bundled installer" mode: a generated MPUI executable that carries its app
  * selection (and the manifests) in a trailer. Double-clicking it — or running
  * it without arguments — installs that exact selection behind a GUI.
+ *
+ * GUI flow: ready state (selection + cache checkbox + Install button) →
+ * the engine installs on the user's go.
  */
 
 export interface BundledRunOptions {
   /** Force the text UI (scripts/CI). GUI is the default. */
   console?: boolean;
+}
+
+/**
+ * Wait for the GUI's Install click: the window writes `<stateFile>.go` with
+ * {"cache":bool}. Returns the caching choice, or "cancel" when the window is
+ * closed before starting.
+ */
+async function waitForGo(
+  goFile: string,
+  guiPid: number | undefined,
+  defaultCache: boolean,
+): Promise<boolean | "cancel"> {
+  for (;;) {
+    try {
+      const text = await fs.readFile(goFile, "utf8");
+      await fs.rm(goFile, { force: true });
+      return !text.includes('"cache":false');
+    } catch {
+      // not clicked yet
+    }
+    if (guiPid !== undefined) {
+      try {
+        process.kill(guiPid, 0);
+      } catch {
+        return "cancel"; // window closed
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    void defaultCache;
+  }
 }
 
 function wantGui(options: BundledRunOptions): boolean {
@@ -91,6 +124,7 @@ export async function runBundledInstaller(
   const frontEnd = await launchInstallerGui({
     stateFile,
     title: tracker.title,
+    cacheDefault: payloadCachesInstallers(payload),
   });
 
   if (!frontEnd) {
@@ -105,7 +139,23 @@ export async function runBundledInstaller(
     void frontEnd.refresh(tracker.state);
   };
 
-  const cacheInstallers = payloadCachesInstallers(payload);
+  // The window shows the selection with a cache checkbox and an Install
+  // button; the engine waits for the user's go before touching the system.
+  const goFile = `${stateFile}.go`;
+  const decision = await waitForGo(
+    goFile,
+    frontEnd.pid,
+    payloadCachesInstallers(payload),
+  );
+  if (decision === "cancel") {
+    log(pc.dim("Installer closed before starting."));
+    process.exitCode = 0;
+    return;
+  }
+  const cacheInstallers = decision;
+  tracker.begin("Starting…");
+  await frontEnd.refresh(tracker.state);
+
   const result = await installApps(bundle, {
     catalog,
     cache: createCache(),

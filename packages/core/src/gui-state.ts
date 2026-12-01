@@ -24,7 +24,7 @@ export interface GuiAppStatus {
 
 export interface GuiState {
   title: string;
-  phase: "installing" | "done";
+  phase: "waiting" | "installing" | "done";
   apps: GuiAppStatus[];
   /** 0..100 */
   overallPercent: number;
@@ -42,7 +42,7 @@ export interface GuiFinishItem {
 
 export class GuiStateTracker {
   private readonly apps: GuiAppStatus[];
-  private phase: "installing" | "done" = "installing";
+  private phase: "waiting" | "installing" | "done" = "waiting";
   private message = "Preparing…";
   private ok = true;
 
@@ -55,6 +55,12 @@ export class GuiStateTracker {
       name: app.name ?? app.id,
       phase: "waiting",
     }));
+  }
+
+  /** Move from the ready state to actively working. */
+  begin(message = "Starting…"): void {
+    this.phase = "installing";
+    this.message = message;
   }
 
   private find(id: string | undefined): GuiAppStatus | undefined {

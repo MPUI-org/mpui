@@ -80,6 +80,7 @@ export function createEngineApi(): EngineApi {
         ...plan.skipped.map((skip) => ({ id: skip.id })),
       ],
     );
+    tracker.begin();
     statusDoc = tracker.state;
 
     const onEvent = (event: MpuiEvent) => {
