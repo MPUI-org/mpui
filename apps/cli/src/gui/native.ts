@@ -182,7 +182,7 @@ public class MpuiInstallerGui : Form {
 
 const CS_APP_GUI = `
 public class MpuiAppGui : Form {
-  private Label title; private Label sub; private Label status; private Label desc;
+  private Label title; private Label sub; private Label status; private Label desc; private Label hint;
   private CheckedListBox apps; private TextBox search;
   private CheckBox cacheCheck;
   private ListBox log; private ProgressBar bar;
@@ -224,7 +224,7 @@ public class MpuiAppGui : Form {
       desc.Text = (i >= 0 && i < entries.Count) ? entries[i].description : "";
     };
 
-    desc = MpuiTheme.Label("", 396, 104, 9, FontStyle.Regular, MpuiTheme.Muted);
+    desc = MpuiTheme.Label("", W - 348, 104, 9, FontStyle.Regular, MpuiTheme.Muted);
     desc.MaximumSize = new Size(330, 0);
     desc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
@@ -234,12 +234,17 @@ public class MpuiAppGui : Form {
     cache.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
     cacheCheck = new CheckBox();
-    cacheCheck.Text = "Cache installers for offline use (keeps them after install)";
+    cacheCheck.Text = "Cache installers for offline use";
     cacheCheck.Checked = true;
-    cacheCheck.Location = new Point(W - 346, 302); cacheCheck.AutoSize = true;
-    cacheCheck.Font = new Font("Segoe UI", 8.5f, FontStyle.Regular);
+    cacheCheck.Location = new Point(W - 346, 306);
+    cacheCheck.Size = new Size(330, 22);
+    cacheCheck.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
     cacheCheck.ForeColor = MpuiTheme.Muted;
     cacheCheck.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+    hint = MpuiTheme.Label("Keeps the installers after install for offline re-installs.", W - 348, 330, 8, FontStyle.Italic, MpuiTheme.Muted);
+    hint.MaximumSize = new Size(330, 0);
+    hint.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
     install.Click += delegate { StartJob(baseUrl + "/api/install"); };
     cache.Click += delegate { StartJob(baseUrl + "/api/download"); };
@@ -263,7 +268,7 @@ public class MpuiAppGui : Form {
     close.Click += delegate { Close(); };
 
     Controls.Add(head); Controls.Add(search); Controls.Add(apps); Controls.Add(desc);
-    Controls.Add(install); Controls.Add(cache); Controls.Add(cacheCheck);
+    Controls.Add(install); Controls.Add(cache); Controls.Add(cacheCheck); Controls.Add(hint);
     Controls.Add(log); Controls.Add(bar);
     Controls.Add(status); Controls.Add(close);
 
