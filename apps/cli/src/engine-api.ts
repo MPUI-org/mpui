@@ -100,7 +100,6 @@ export function createEngineApi(): EngineApi {
         catalog,
         target: detectTarget(),
         cache,
-        useCache: cacheInstallers,
         storeInCache: cacheInstallers,
         downloadDir: cacheInstallers ? undefined : os.tmpdir(),
         onEvent,

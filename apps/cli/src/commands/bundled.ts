@@ -159,7 +159,6 @@ export async function runBundledInstaller(
   const result = await installApps(bundle, {
     catalog,
     cache: createCache(),
-    useCache: cacheInstallers,
     storeInCache: cacheInstallers,
     downloadDir: cacheInstallers ? undefined : os.tmpdir(),
     onEvent,
@@ -193,7 +192,6 @@ async function runConsole(
   const result = await installApps(bundle, {
     catalog,
     cache: createCache(),
-    useCache: cacheInstallers,
     storeInCache: cacheInstallers,
     downloadDir: cacheInstallers ? undefined : os.tmpdir(),
     onEvent: createEventRenderer(),

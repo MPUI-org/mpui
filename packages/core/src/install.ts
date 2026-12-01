@@ -26,6 +26,8 @@ export interface InstallAppsOptions {
   onEvent?: MpuiEventHandler;
   /** Where downloads land when storeInCache is false. */
   downloadDir?: string;
+  /** Custom fetch implementation (tests, proxies). */
+  fetchFn?: typeof fetch;
 }
 
 export interface InstallItemResult {
@@ -46,13 +48,15 @@ export interface EnsuredArtifact {
   path: string;
   fromCache: boolean;
   /**
-   * hit      – fresh cache entry reused
+   * hit      – cache entry reused (incl. offline fallback)
    * current  – explicit refresh ran; the cached installer is unchanged
    * updated  – explicit refresh replaced the cached installer
    * cached   – downloaded and stored in the cache
    * downloaded – downloaded without storing (storeInCache: false)
    */
   status: "hit" | "current" | "updated" | "cached" | "downloaded";
+  /** Extra context for UIs (e.g. "installed from cache (offline)"). */
+  note?: string;
 }
 
 function defaultDownloadDir(cache: InstallerCache): string {
@@ -94,14 +98,15 @@ export async function ensureArtifact(
         (artifact.sha256 && entry.sha256 !== artifact.sha256)),
   );
 
-  if (entry && !manifestChanged) {
-    if (!options.refresh) {
-      await cache.touch(key);
-      onEvent({ type: "cache-hit", app: manifest.id, path: cache.pathOf(entry) });
-      return { path: cache.pathOf(entry), fromCache: true, status: "hit" };
-    }
-    // Explicit "update the cache": re-download and compare below.
+  const storeInCache = options.storeInCache !== false;
+
+  if (entry && !manifestChanged && !options.refresh && storeInCache) {
+    await cache.touch(key);
+    onEvent({ type: "cache-hit", app: manifest.id, path: cache.pathOf(entry) });
+    return { path: cache.pathOf(entry), fromCache: true, status: "hit" };
   }
+  // No-cache mode (storeInCache: false) prefers a fresh download but keeps
+  // the entry as an offline fallback; refresh always re-downloads.
 
   const url = artifact.url;
   if (!url) {
@@ -113,16 +118,37 @@ export async function ensureArtifact(
   const dest = path.join(downloadDir, `${manifest.id}-${artifact.version}.installer`);
 
   onEvent({ type: "download-start", app: manifest.id, url });
-  const download = await downloadFile(url, dest, {
-    expectedSha256: artifact.sha256,
-    onProgress: (progress) =>
+  let download: Awaited<ReturnType<typeof downloadFile>>;
+  try {
+    download = await downloadFile(url, dest, {
+      expectedSha256: artifact.sha256,
+      fetchFn: options.fetchFn,
+      onProgress: (progress) =>
+        onEvent({
+          type: "download-progress",
+          app: manifest.id,
+          url,
+          ...progress,
+        }),
+    });
+  } catch (error) {
+    // Offline / unreachable: fall back to a cached installer rather than
+    // blocking the install — the cache is a safety net even when caching is
+    // turned off for this run.
+    if (entry) {
       onEvent({
-        type: "download-progress",
-        app: manifest.id,
-        url,
-        ...progress,
-      }),
-  });
+        type: "warn",
+        message: `${manifest.id}: download failed (${(error as Error).message}) — using the cached installer`,
+      });
+      return {
+        path: cache.pathOf(entry),
+        fromCache: true,
+        status: "hit",
+        note: "installed from cache (offline)",
+      };
+    }
+    throw error;
+  }
   onEvent({
     type: "download-done",
     app: manifest.id,
@@ -133,12 +159,13 @@ export async function ensureArtifact(
   // Explicit refresh with an unchanged download: keep the old entry fresh.
   if (entry && !manifestChanged && entry.sha256 === download.sha256) {
     await fs.rm(download.path, { force: true });
-    await cache.touch(key);
+    if (storeInCache) await cache.touch(key);
     onEvent({ type: "cache-hit", app: manifest.id, path: cache.pathOf(entry) });
     return { path: cache.pathOf(entry), fromCache: true, status: "current" };
   }
 
-  if (options.storeInCache === false) {
+  if (!storeInCache) {
+    // Leave no cache footprint — the download lives in the temp dir only.
     return { path: download.path, fromCache: false, status: "downloaded" };
   }
 

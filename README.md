@@ -187,6 +187,11 @@ Caching is also an **update action**: ticking apps and hitting *Cache only*
 or `cache up to date`, replacing stale entries (changed URL/checksum or
 rolling `latest` versions) in place.
 
+Unchecking *Cache installers for offline use* means **no cache footprint**:
+MPUI downloads fresh and installs without storing anything — but if the
+machine is offline and an installer is already cached, it is used as a
+fallback rather than blocking the install.
+
 Downloads are resumable (HTTP Range) and verified against the manifest's
 `sha256` when present. Cached files are reused across installs and bundles.
 
