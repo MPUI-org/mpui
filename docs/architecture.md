@@ -151,15 +151,20 @@ cached per selection, shareable `?apps=` links). Trailer encoding lives in
 A generated installer runs with a **GUI, not a text UI** (override:
 `--console` or `MPUI_GUI=0`):
 
-- The engine drives a pure state reducer (`gui-state.ts` → `GuiStateTracker`,
-  testable) and writes the `GuiState` document atomically to a temp file.
-- **Windows**: a native WinForms window rendered by the built-in PowerShell
-  (`gui/front-end.ts`) — branded header, per-app ✓/✗ list, progress bar,
-  summary + Close button. The engine re-launches itself hidden so no console
-  window appears when double-clicked.
-- **macOS/Linux**: the same UI as a self-contained page on `127.0.0.1`,
-  opened in the default browser.
+- The GUI is a **standalone TypeScript-built page**
+  (`mpui-web/src/installer-ui/` → `installer-ui.html`, one self-contained
+  HTML file) that serves three roles: the installer window, a website app
+  (mini picker + client-side installer generation from `?apps=` links) and the
+  template the PHP backend (`api/page.php`) builds on the go for shareable
+  links.
+- The engine serves the page from localhost with a `state.json` next to it
+  (written atomically and serialized by `gui/front-end.ts`; the pure
+  `gui-state.ts` → `GuiStateTracker` reducer produces the document) and opens
+  it as a chrome-less **application window** via Edge/Chrome `--app=` mode,
+  falling back to the default browser. On Windows the engine re-launches
+  itself hidden so no console window appears when double-clicked.
 - If no GUI front-end can start, the installer degrades to the text UI.
+- Diagnostics: `%TEMP%/mpui-gui.log` (or `/tmp/mpui-gui.log`).
 
 ## Security posture
 
