@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import os from "node:os";
 import {
   bundleSchema,
+  checkForUpdate,
   detectTarget,
   ensureArtifact,
   installApps,
@@ -15,7 +16,12 @@ import {
   type GuiState,
   type MpuiEvent,
 } from "@mpui/core";
-import { createCache, createCatalog } from "./catalog-source.js";
+import {
+  createCache,
+  createCatalog,
+  catalogOrigin,
+  maybeRefreshSnapshot,
+} from "./catalog-source.js";
 import { VERSION } from "./version.js";
 
 /**
@@ -159,12 +165,28 @@ export function createEngineApi(): EngineApi {
 
       if (url.pathname === "/api/app" && req.method === "GET") {
         const config = getConfig();
+        // Warm the catalog lookup so the origin below is accurate, and keep
+        // the offline snapshot fresh while we are online.
+        await createCatalog()
+          .getIndex()
+          .catch(() => {});
+        maybeRefreshSnapshot();
+        const entries = await createCache()
+          .list()
+          .catch(() => []);
+        const update = await checkForUpdate(VERSION);
         json(res, 200, {
           app: "mpui",
           version: VERSION,
           target: detectTarget(),
           offline: process.env.MPUI_OFFLINE === "1",
           catalog: config.catalogDir ?? config.catalogUrl,
+          catalogSource: catalogOrigin(),
+          cache: {
+            count: entries.length,
+            bytes: entries.reduce((sum, e) => sum + e.sizeBytes, 0),
+          },
+          update,
         });
         return true;
       }
@@ -172,7 +194,8 @@ export function createEngineApi(): EngineApi {
       if (url.pathname === "/api/catalog" && req.method === "GET") {
         try {
           const index = await createCatalog().getIndex();
-          json(res, 200, { apps: index.apps });
+          maybeRefreshSnapshot();
+          json(res, 200, { apps: index.apps, source: catalogOrigin() });
         } catch (error) {
           json(res, 502, { error: (error as Error).message });
         }

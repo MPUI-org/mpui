@@ -40,7 +40,10 @@ using System.Web.Script.Serialization;
 public class MpuiAppStatus { public string id; public string name; public string phase; public string message; }
 public class MpuiState { public string title; public string phase; public List<MpuiAppStatus> apps; public int overallPercent; public string message; public bool ok; }
 public class MpuiCatalogEntry { public string id; public string name; public string vendor; public string description; public List<string> categories; public List<string> platforms; }
-public class MpuiCatalog { public List<MpuiCatalogEntry> apps; }
+public class MpuiCatalog { public List<MpuiCatalogEntry> apps; public string source; }
+public class MpuiCacheInfo { public int count; public long bytes; }
+public class MpuiUpdateInfo { public bool updateAvailable; public string latest; }
+public class MpuiAppInfo { public string app; public string version; public string catalogSource; public MpuiCacheInfo cache; public MpuiUpdateInfo update; }
 
 public class MpuiTheme {
   public static readonly Color Accent = Color.FromArgb(79, 70, 229);
@@ -89,6 +92,7 @@ public class MpuiJson {
   private static readonly JavaScriptSerializer J = new JavaScriptSerializer();
   public static MpuiState State(string json) { return J.Deserialize<MpuiState>(json); }
   public static MpuiCatalog Catalog(string json) { return J.Deserialize<MpuiCatalog>(json); }
+  public static MpuiAppInfo Info(string json) { return J.Deserialize<MpuiAppInfo>(json); }
   public static string Body(string[] ids, bool cache) {
     StringBuilder sb = new StringBuilder("{\\"ids\\":[");
     for (int i = 0; i < ids.Length; i++) {
@@ -231,6 +235,7 @@ public class MpuiAppGui : Form {
   private Button install; private Button cache; private Button close;
   private Timer timer;
   private string baseUrl; private bool busy; private bool done;
+  private string infoText = ""; private bool infoLoaded;
   private List<MpuiCatalogEntry> entries = new List<MpuiCatalogEntry>();
 
   public MpuiAppGui(string baseUrl) {
@@ -330,6 +335,26 @@ public class MpuiAppGui : Form {
     } catch (Exception e) {
       desc.Text = "Could not load the catalog: " + e.Message;
     }
+    RefreshInfo();
+  }
+
+  /** Startup status: what is cached, whether an update exists, online state. */
+  private void RefreshInfo() {
+    try {
+      MpuiAppInfo info = MpuiJson.Info(MpuiJson.Get(baseUrl + "/api/app"));
+      double mb = info.cache == null ? 0.0 : info.cache.bytes / 1048576.0;
+      int n = info.cache == null ? 0 : info.cache.count;
+      string text = n + " installers cached (" + mb.ToString("0.0") + " MB)";
+      if (info.update != null && info.update.updateAvailable) {
+        text += "   -   update available: v" + info.update.latest + "  (mpui self-update)";
+      }
+      if ("snapshot".Equals(info.catalogSource)) {
+        text += "   -   offline: using cached catalog";
+      }
+      infoText = text;
+      infoLoaded = true;
+      if (!busy && !done) sub.Text = text;
+    } catch { }
   }
 
   private void FillApps(string filter) {
@@ -365,11 +390,14 @@ public class MpuiAppGui : Form {
   }
 
   private void Poll() {
+    if (!infoLoaded) RefreshInfo();
     try {
       MpuiState s = MpuiJson.State(MpuiJson.Get(baseUrl + "/api/status"));
       if (s == null || s.apps == null) return;
       MpuiTheme.ApplyState(s, title, sub, log, bar, status);
       if ("done".Equals(s.phase)) {
+        // Keep the cached/update info visible next to the job summary.
+        if (infoText.Length > 0) sub.Text = sub.Text + "   |   " + infoText;
         timer.Stop(); busy = false;
         install.Enabled = true; cache.Enabled = true;
       }

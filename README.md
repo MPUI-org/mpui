@@ -40,6 +40,10 @@ It comes in three flavors that share one engine:
 - **Offline manifests** — describe your own local payload (folders, installers,
   shortcuts, PATH, commands) in a YAML file next to it and run
   `mpui local install` — perfect for USB drives and air-gapped machines.
+- **Starts informed** — on launch the app reports what is already cached and
+  whether a newer MPUI is available; when the catalog is unreachable it falls
+  back to the **cached catalog snapshot** (kept fresh automatically while
+  online) and marks itself offline.
 
 ## Repositories
 

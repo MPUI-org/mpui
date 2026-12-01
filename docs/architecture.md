@@ -113,7 +113,13 @@ GUI wizard. Root-requiring commands are prefixed with `sudo` on macOS/Linux.
 - **Offline catalog**: `mpui catalog snapshot` writes `index.json` + manifests
   into `<home>/catalog-snapshot` (`LocalCatalog`-compatible). `--offline`
   (or `MPUI_OFFLINE=1`) uses only the snapshot; otherwise `FallbackCatalog`
-  transparently switches to it when the remote catalog is unreachable.
+  transparently switches to it when the remote catalog is unreachable. The
+  app also **refreshes the snapshot automatically** while online (at most
+  once per 24h), so the offline fallback is populated without thinking.
+- **Startup checks**: `mpui app` (and the engine API `/api/app`) reports the
+  cache contents (count + size) and whether a newer MPUI release exists
+  (`checkForUpdate`, shared with `mpui doctor` and `mpui self-update`), and
+  shows which catalog source is in use (`remote` / `snapshot` / `local`).
 - **Single executables** (`npm run build:sea`): esbuild bundles the CLI +
   engine into one CJS file, the built web UI is embedded as SEA assets
   (`web-assets.json` manifest drives extraction for `mpui ui`), and the SEA

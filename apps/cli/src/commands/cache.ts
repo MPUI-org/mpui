@@ -1,8 +1,9 @@
 import pc from "picocolors";
 import type { Command } from "commander";
-import { getConfig, isPortable, mpuiHome, doctorReport } from "@mpui/core";
+import { checkForUpdate, getConfig, isPortable, mpuiHome, doctorReport } from "@mpui/core";
 import { createCache, createCatalog } from "../catalog-source.js";
 import { formatBytes, log, printTable } from "../render.js";
+import { VERSION } from "../version.js";
 
 export function registerCacheCommands(program: Command): void {
   const cache = program
@@ -108,6 +109,17 @@ export function registerDoctorCommand(program: Command): void {
       log(pc.bold("System tools"));
       for (const [command, exists] of Object.entries(report.commands)) {
         log(`  ${exists ? pc.green("✓") : pc.red("✗")} ${command}`);
+      }
+      log("");
+
+      log(pc.bold("Update"));
+      const update = await checkForUpdate(VERSION);
+      if (update.updateAvailable) {
+        log(pc.yellow(`  ↗ v${update.latest} available — run "mpui self-update"`));
+      } else if (update.error) {
+        log(pc.dim(`  check failed: ${update.error}`));
+      } else {
+        log(pc.green(`  ✓ up to date (v${VERSION})`));
       }
       log("");
 
